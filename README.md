@@ -7,9 +7,9 @@ Using Flex 2.5.4, Bison 2.4.1, and MinGW GCC.
 Enter the project directory and compile:
 
 ```powershell
-bison -dy parser.y
-flex lexer.l
-gcc -Wall -Wextra -O2 -o btl lex.yy.c y.tab.c main.c symbols.c
+bison -dy -o src/y.tab.c src/parser.y
+flex -o src/lex.yy.c src/lexer.l
+gcc -Wall -Wextra -O2 -o btl src/lex.yy.c src/y.tab.c src/main.c src/symbols.c
 ```
 
 Run the tests (replace `YOUR_TEST.btl` with the actual filename from the `tests` directory):
