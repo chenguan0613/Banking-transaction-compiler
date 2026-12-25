@@ -1,0 +1,22 @@
+# Flex/Bison generated files
+lex.yy.c
+lex.yy.cc
+y.tab.c
+y.tab.h
+parser.tab.c
+parser.tab.h
+
+# Object files and executables
+*.o
+*.obj
+*.exe
+*.out
+btl
+a
+
+# Local editor settings
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
