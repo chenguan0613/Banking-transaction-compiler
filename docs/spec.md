@@ -14,12 +14,13 @@ BTL is a small, statically typed language for declaring bank accounts, depositin
 - Account declarations: `account alice;`
 - Banking statements: `deposit(alice, 100.00);`, `withdraw(alice, 25.00);`, `balance(alice);`
 - Balance expressions: `money available = balance(alice);`
-- Types: `int`, `money`, `bool`, plus the special declaration type `account`
+- Types: `int`, `money`, `bool`, `string`, plus the special declaration type `account`
 - Variable declarations, assignments, arithmetic, comparisons, logical expressions
 - Braced `if`/`else` and `while` statements, including nesting
+- String literals and `print(expr);` built-in statement
 
 ### Excluded from v1.0
-User-defined functions, `double`, `rate`, `string` variables, `enum`, custom user fields, arrays, `for`, `break`, `return`, and persistent storage.
+User-defined functions, `double`, `rate`, `enum`, custom user fields, arrays, `for`, `break`, `return`, and persistent storage.
 
 ## 2. Lexical Rules
 
@@ -27,10 +28,11 @@ BTL is case-sensitive. ASCII spaces, tabs and newlines separate tokens but do no
 
 | Token category | Examples / rule |
 |---|---|
-| Keywords | `account`, `int`, `money`, `bool`, `deposit`, `withdraw`, `balance`, `if`, `else`, `while`, `true`, `false` |
+| Keywords | `account`, `int`, `money`, `bool`, `string`, `deposit`, `withdraw`, `balance`, `print`, `if`, `else`, `while`, `true`, `false` |
 | Identifier | `[A-Za-z_][A-Za-z0-9_]*`; cannot be a keyword |
 | Integer literal | `0` or `[1-9][0-9]*` |
 | Money literal | `(0|[1-9][0-9]*)\.[0-9]{1,2}` (e.g. `10.0`, `10.50`) |
+| String literal | `"..."` on one line; `\"` and `\\` escape quote and backslash; unterminated strings are lexical errors |
 | Boolean literal | `true`, `false` |
 | Arithmetic | `+`, `-`, `*`, `/`, `%` |
 | Comparison | `==`, `!=`, `<`, `<=`, `>`, `>=` |
@@ -48,11 +50,12 @@ A negative number is unary `-` followed by a positive literal, not a separate ne
 | `int` | Signed integer | `int64_t` |
 | `money` | Amount in cents | `int64_t` |
 | `bool` | `true` or `false` | `bool` |
+| `string` | Sequence of characters | `char *` |
 | `account` | Named account with balance | Symbol-table entry; optional runtime record |
 
 `money` is a **distinct type** even though its underlying representation is also an integer. `100.50` is stored as 10050 cents; `0.01` is stored as 1 cent. Money literals allow exactly one or two fractional digits. The language assumes one currency with 100 cents per major unit. Balances initially equal `0.00` and cannot be assigned directly.
 
-There are **no implicit conversions** between `int`, `money`, and `bool`.
+There are **no implicit conversions** between `int`, `money`, `bool`, and `string`.
 
 ### Arithmetic typing
 
@@ -70,7 +73,7 @@ Integer division truncates toward zero. `money / int` rounds to the nearest cent
 
 ### Comparison and logic
 - `<`, `<=`, `>`, `>=`: operands must both be `int` or both be `money`; result is `bool`.
-- `==`, `!=`: operands must have the same type (`int`, `money`, or `bool`); result is `bool`.
+- `==`, `!=`: operands must have the same type (`int`, `money`, `bool`, or `string`); result is `bool`. Relational operators are not defined for `string`.
 - `&&`, `||`: both operands must be `bool`, with short-circuit evaluation.
 - `!`: operand must be `bool`.
 - Account names are not ordinary values and cannot be compared or assigned.
@@ -153,6 +156,16 @@ money available = balance(alice); // Expression: return money
 
 `balance` requires one declared account identifier. As an expression it has type `money`. As a statement it displays the current balance if runtime execution is implemented.
 
+### 5.5 Print
+
+```btl
+print("hello");
+print(amount);
+print(balance(alice));
+```
+
+`print` requires one parenthesized expression of any value type (`int`, `money`, `bool`, `string`). Account names are not values and cannot be printed. The required front end only checks the argument; an optional interpreter displays it.
+
 ### Compile-time versus runtime
 
 The **required static analyzer** validates declarations, account names, operand types, and syntax. It does not need to execute transactions or determine dynamic account balances. A **separate optional interpreter** performs actual deposits, withdrawals, and balance queries. In that interpreter, a rejected transaction produces a runtime diagnostic and terminates execution with a nonzero status; prior successful transactions are not rolled back. No `error` type is exposed in BTL v1.0.
@@ -187,16 +200,17 @@ The grammar below is a readable language definition. Convert it into Bison produ
 ```ebnf
 program          = statement* EOF ;
 statement        = account_decl | variable_decl | assignment
-                 | deposit_stmt | withdraw_stmt | balance_stmt
+                 | deposit_stmt | withdraw_stmt | balance_stmt | print_stmt
                  | if_stmt | while_stmt | block ;
 account_decl     = "account" IDENTIFIER ";" ;
 variable_decl    = type IDENTIFIER ("=" expression)? ";" ;
-type             = "int" | "money" | "bool" ;
+type             = "int" | "money" | "bool" | "string" ;
 assignment       = IDENTIFIER "=" expression ";" ;
 deposit_stmt     = "deposit" "(" IDENTIFIER "," expression ")" ";" ;
 withdraw_stmt    = "withdraw" "(" IDENTIFIER "," expression ")" ";" ;
 balance_stmt     = balance_expr ";" ;
 balance_expr     = "balance" "(" IDENTIFIER ")" ;
+print_stmt       = "print" "(" expression ")" ";" ;
 if_stmt          = "if" "(" expression ")" block ("else" block)? ;
 while_stmt       = "while" "(" expression ")" block ;
 block            = "{" statement* "}" ;
@@ -208,7 +222,7 @@ relational       = additive (("<" | "<=" | ">" | ">=") additive)? ;
 additive         = multiplicative (("+" | "-") multiplicative)* ;
 multiplicative   = unary (("*" | "/" | "%") unary)* ;
 unary            = ("!" | "-") unary | primary ;
-primary          = INT_LITERAL | MONEY_LITERAL | BOOL_LITERAL
+primary          = INT_LITERAL | MONEY_LITERAL | STRING_LITERAL | BOOL_LITERAL
                  | IDENTIFIER | balance_expr | "(" expression ")" ;
 ```
 
@@ -305,7 +319,7 @@ For optional runtime testing, add insufficient funds, zero deposit, division by 
 
 ## 12. Limitations and Future Enhancements
 
-**Limitations:** single-file programs; no user-defined functions; no strings or user-defined records; no currency conversion; no persistent accounts; no authentication; limited 64-bit money range; no machine-code backend in the required implementation.
+**Limitations:** single-file programs; no user-defined functions; no user-defined records; no currency conversion; no persistent accounts; no authentication; limited 64-bit money range; no machine-code backend in the required implementation.
 
 **Future enhancements (at least five for the report):**
 1. **C code generation:** translate validated BTL programs to C and compile with GCC.

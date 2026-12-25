@@ -23,9 +23,11 @@ ID [A-Za-z_][A-Za-z0-9_]*
 "int"            return INT;
 "money"          return MONEY;
 "bool"           return BOOL;
+"string"         return STRING;
 "deposit"        return DEPOSIT;
 "withdraw"       return WITHDRAW;
 "balance"        return BALANCE;
+"print"          return PRINT;
 "if"             return IF;
 "else"           return ELSE;
 "while"          return WHILE;
@@ -37,6 +39,8 @@ ID [A-Za-z_][A-Za-z0-9_]*
 ">="             return GE;
 "&&"             return AND;
 "||"             return OR;
+\"([^\"\\\n]|\\.)*\"      return STRING_LIT;
+\"([^\"\\\n]|\\.)*       {fprintf(stderr,"Lexical error at line %d: unterminated string literal\n",yylineno);lexical_errors++;return INVALID;}
 {DIGIT}+"."{DIGIT}{3,}   return bad(yytext);
 {DIGIT}+"."{DIGIT}{1,2}  return MONEY_LIT;
 {DIGIT}+"."              return bad(yytext);

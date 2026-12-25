@@ -1,0 +1,14 @@
+account alice;
+deposit(alice, 100.00);
+string greeting = "Hello, \"BTL\"!";
+print(greeting);
+print(42);
+print(balance(alice));
+print(true);
+if (greeting == "Hello, \"BTL\"!") {
+    greeting = "line1\nline2";
+}
+while (greeting != "other") {
+    print(greeting);
+    greeting = "other";
+}

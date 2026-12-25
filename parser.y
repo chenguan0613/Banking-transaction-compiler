@@ -14,7 +14,7 @@ static void report(const char *msg){fprintf(stderr,"Semantic error at line %d: %
 static Type use_name(const char *s){Type t=TY_INVALID;int init=0;if(!lookup_symbol(s,&t,&init)){char buf[256];snprintf(buf,sizeof buf,"undeclared identifier '%s'",s);report(buf);}else if(t==TY_ACCOUNT){report("account cannot be used as a value");return TY_INVALID;}else if(!init){report("variable may be uninitialized");return TY_INVALID;}return t;}
 static void account_check(const char *s){Type t;if(!lookup_symbol(s,&t,NULL))report("undeclared account");else if(t!=TY_ACCOUNT)report("banking operation requires an account");}
 static Type arithmetic(Type a,Type b,int op){if(a==TY_INVALID||b==TY_INVALID)return TY_INVALID;if(a==TY_INT&&b==TY_INT)return TY_INT;if(a==TY_MONEY&&b==TY_MONEY&&(op=='+'||op=='-'))return TY_MONEY;if(((a==TY_MONEY&&b==TY_INT)||(a==TY_INT&&b==TY_MONEY))&&op=='*')return TY_MONEY;if(a==TY_MONEY&&b==TY_INT&&op=='/')return TY_MONEY;report("invalid arithmetic operand types");return TY_INVALID;}
-static Type comparison(Type a,Type b,int equality){if(a==TY_INVALID||b==TY_INVALID)return TY_INVALID;if(a==b&&(a==TY_INT||a==TY_MONEY||(equality&&a==TY_BOOL)))return TY_BOOL;report("incompatible comparison operands");return TY_INVALID;}
+static Type comparison(Type a,Type b,int equality){if(a==TY_INVALID||b==TY_INVALID)return TY_INVALID;if(a==b&&(a==TY_INT||a==TY_MONEY||(equality&&(a==TY_BOOL||a==TY_STRING))))return TY_BOOL;report("incompatible comparison operands");return TY_INVALID;}
 static Type logical(Type a,Type b){if(a==TY_INVALID||b==TY_INVALID)return TY_INVALID;if(a==TY_BOOL&&b==TY_BOOL)return TY_BOOL;report("logical operands must be bool");return TY_INVALID;}
 static void condition(Type t){if(t!=TY_BOOL&&t!=TY_INVALID)report("condition must be bool");}
 static void amount_check(Type t){if(t!=TY_MONEY&&t!=TY_INVALID)report("transaction amount must be money");}
@@ -23,8 +23,8 @@ static void amount_check(Type t){if(t!=TY_MONEY&&t!=TY_INVALID)report("transacti
 %locations
 %union {char *str; Type type;}
 %token <str> IDENT
-%token INT_LIT MONEY_LIT TRUE FALSE INVALID
-%token ACCOUNT INT MONEY BOOL DEPOSIT WITHDRAW BALANCE IF ELSE WHILE
+%token INT_LIT MONEY_LIT STRING_LIT TRUE FALSE INVALID
+%token ACCOUNT INT MONEY BOOL STRING DEPOSIT WITHDRAW BALANCE PRINT IF ELSE WHILE
 %token EQ NE LE GE AND OR
 %type <type> type expr or_expr and_expr eq_expr rel_expr add_expr mul_expr unary primary
 %destructor {free($$);} <str>
@@ -40,13 +40,14 @@ statement:
     | DEPOSIT '(' IDENT ',' expr ')' ';' {account_check($3);amount_check($5);free($3);}
     | WITHDRAW '(' IDENT ',' expr ')' ';' {account_check($3);amount_check($5);free($3);}
     | BALANCE '(' IDENT ')' ';' {account_check($3);free($3);}
+    | PRINT '(' expr ')' ';'
     | IF '(' expr ')' {condition($3);} block opt_else
     | WHILE '(' expr ')' {condition($3);} block
     | block
     ;
 opt_else: /* empty */ | ELSE block ;
 block: '{' {enter_scope();} items '}' {leave_scope();} ;
-type: INT {$$=TY_INT;} | MONEY {$$=TY_MONEY;} | BOOL {$$=TY_BOOL;} ;
+type: INT {$$=TY_INT;} | MONEY {$$=TY_MONEY;} | BOOL {$$=TY_BOOL;} | STRING {$$=TY_STRING;} ;
 expr: or_expr {$$=$1;} ;
 or_expr: and_expr {$$=$1;} | or_expr OR and_expr {$$=logical($1,$3);} ;
 and_expr: eq_expr {$$=$1;} | and_expr AND eq_expr {$$=logical($1,$3);} ;
@@ -58,6 +59,7 @@ unary: primary {$$=$1;} | '!' unary {if($2!=TY_BOOL&&$2!=TY_INVALID)report("! re
 primary:
       INT_LIT {$$=TY_INT;}
     | MONEY_LIT {$$=TY_MONEY;}
+    | STRING_LIT {$$=TY_STRING;}
     | TRUE {$$=TY_BOOL;}
     | FALSE {$$=TY_BOOL;}
     | IDENT {$$=use_name($1);free($1);}
