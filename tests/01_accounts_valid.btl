@@ -1,0 +1,3 @@
+account alice;
+account bob;
+balance(alice);

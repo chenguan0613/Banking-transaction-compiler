@@ -1,0 +1,2 @@
+bool ok = true;
+if (ok) { if (true) { int x = 2; } }
