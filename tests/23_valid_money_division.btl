@@ -1,0 +1,5 @@
+money amount = 100.00;
+money unit = 30.00;
+int count = amount / unit;
+money rest = amount % unit;
+

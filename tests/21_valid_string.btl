@@ -1,0 +1,6 @@
+string label = "Alice";
+string empty = "";
+bool same = label == "Alice";
+bool different = label != "Bob";
+print(label);
+

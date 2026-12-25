@@ -10,7 +10,17 @@ typedef struct
     Type type;
     int initialized;
     int depth;
+    size_t record_index;
 } Symbol;
+
+typedef struct
+{
+    char *name;
+    Type type;
+    int initialized;
+    int depth;
+    int active;
+} SymbolRecord;
 
 typedef struct
 {
@@ -22,6 +32,10 @@ static Symbol *symbols = NULL;
 static size_t symbol_count = 0;
 static size_t symbol_capacity = 0;
 static int current_depth = 0;
+
+static SymbolRecord *symbol_history = NULL;
+static size_t history_count = 0;
+static size_t history_capacity = 0;
 
 static InitSnapshot *snapshots = NULL;
 static size_t snapshot_count = 0;
@@ -68,6 +82,7 @@ void leave_scope(void)
 {
     while (symbol_count > 0 && symbols[symbol_count - 1].depth == current_depth)
     {
+        symbol_history[symbols[symbol_count - 1].record_index].active = 0;
         free(symbols[symbol_count - 1].name);
         symbol_count--;
     }
@@ -111,10 +126,33 @@ int declare_symbol(const char *name, Type type, int initialized)
         symbol_capacity = new_capacity;
     }
 
+    if (history_count == history_capacity)
+    {
+        size_t new_capacity = (history_capacity == 0) ? 32 : history_capacity * 2;
+        SymbolRecord *grown = (SymbolRecord *)realloc(
+            symbol_history, new_capacity * sizeof(SymbolRecord));
+        if (grown == NULL)
+        {
+            fprintf(stderr, "out of memory\n");
+            exit(2);
+        }
+        symbol_history = grown;
+        history_capacity = new_capacity;
+    }
+
     symbols[symbol_count].name = duplicate_name(name);
     symbols[symbol_count].type = type;
     symbols[symbol_count].initialized = initialized;
     symbols[symbol_count].depth = current_depth;
+    symbols[symbol_count].record_index = history_count;
+
+    symbol_history[history_count].name = duplicate_name(name);
+    symbol_history[history_count].type = type;
+    symbol_history[history_count].initialized = initialized;
+    symbol_history[history_count].depth = current_depth;
+    symbol_history[history_count].active = 1;
+    history_count++;
+
     symbol_count++;
     return 1;
 }
@@ -150,6 +188,7 @@ int set_initialized(const char *name)
         if (strcmp(symbols[i - 1].name, name) == 0)
         {
             symbols[i - 1].initialized = 1;
+            symbol_history[symbols[i - 1].record_index].initialized = 1;
             return 1;
         }
     }
@@ -215,9 +254,34 @@ void pop_init_snapshot(void)
     for (i = 0; i < n; i++)
     {
         symbols[i].initialized = frame.initialized[i];
+        symbol_history[symbols[i].record_index].initialized = frame.initialized[i];
     }
     free(frame.initialized);
     snapshots[snapshot_count].initialized = NULL;
+}
+
+void print_symbol_table(void)
+{
+    size_t i;
+
+    if (history_count == 0)
+    {
+        printf("(no symbols declared)\n");
+        return;
+    }
+
+    printf("%-16s %-10s %-8s %-6s %-12s %s\n",
+           "Name", "Kind", "Type", "Scope", "Initialized", "Status");
+    for (i = 0; i < history_count; i++)
+    {
+        printf("%-16s %-10s %-8s %-6d %-12s %s\n",
+               symbol_history[i].name,
+               symbol_history[i].type == TY_ACCOUNT ? "account" : "variable",
+               type_name(symbol_history[i].type),
+               symbol_history[i].depth,
+               symbol_history[i].initialized ? "yes" : "no",
+               symbol_history[i].active ? "active" : "out-of-scope");
+    }
 }
 
 void clear_symbols(void)
@@ -233,6 +297,15 @@ void clear_symbols(void)
     symbol_count = 0;
     symbol_capacity = 0;
     current_depth = 0;
+
+    for (i = 0; i < history_count; i++)
+    {
+        free(symbol_history[i].name);
+    }
+    free(symbol_history);
+    symbol_history = NULL;
+    history_count = 0;
+    history_capacity = 0;
 
     for (i = 0; i < snapshot_count; i++)
     {

@@ -4,7 +4,9 @@
 
 Using Flex 2.5.4, Bison 2.4.1, and MinGW GCC.
 
-Enter the project directory and compile:
+### Compile
+
+Run in the project directory:
 
 ```powershell
 bison -dy parser.y
@@ -12,11 +14,79 @@ flex lexer.l
 gcc -Wall -Wextra -O2 -o btl lex.yy.c y.tab.c main.c symbols.c
 ```
 
-Run the tests (replace `YOUR_TEST.btl` with the actual filename from the `tests` directory):
+### Run
+
+#### 1. Only check if it passes
 
 ```powershell
-.\btl.exe tests\YOUR_TEST.btl
-echo "exit=$LASTEXITCODE"
+.\btl.exe tests\valid.btl
 ```
 
-`exit=0` indicates that the check passed, while `exit=1` indicates the presence of lexical, syntactic, or semantic errors.
+Output upon passing:
+
+```text
+Lexical analysis: PASSED
+Syntax analysis: PASSED
+Semantic analysis: PASSED
+Compilation successful.
+```
+
+When an error occurs, report only the first lexical, syntactic, or semantic error.
+
+#### 2. Examine the lexical output and symbol table
+
+```powershell
+.\btl.exe -v tests\valid.btl
+```
+
+`-v` can also be written as `--verbose`. It provides additional output in three sections:
+
+- `Lexical outputs`: line number, token type, and the original source code text
+- `Symbol table`: name, category, type, scope, initialization status, and current state
+- `Summary`: total number of tokens and the results from each stage
+
+Sample excerpt:
+
+```text
+=== Lexical outputs ===
+Line   Token        Lexeme
+1      ACCOUNT      account
+1      IDENT        alice
+1      ;            ;
+
+=== Symbol table ===
+Name             Kind       Type     Scope  Initialized  Status
+alice            account    account  0      yes          active
+
+=== Summary ===
+Tokens scanned: 15
+Lexical analysis: PASSED
+```
+
+#### 3. Batch Testing
+
+```powershell
+.\run-tests.ps1
+```
+
+Expected results are provided in `tests/manifest.csv`; the script does not hardcode the list of test files. It verifies whether each test passes and, in the event of a failure, checks that it occurred during the correct error phase.
+
+Current results：
+
+```text
+Total: 38, mismatches: 0
+```
+
+If PowerShell does not allow scripts to run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run-tests.ps1
+```
+
+### Exit code
+
+- `0`: Passed
+- `1`: Compilation error(s) present
+- `2`: Invalid arguments or unable to open file
+
+For the complete language specification, see [docs/spec.md](docs/spec.md).

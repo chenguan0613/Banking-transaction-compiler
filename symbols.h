@@ -55,6 +55,12 @@ int set_initialized(const char *name);
 void push_init_snapshot(void);
 void pop_init_snapshot(void);
 
+/*
+ * Print every declaration recorded during parsing, in declaration order.
+ * Symbols are shown with their scope and final initialization state.
+ */
+void print_symbol_table(void);
+
 void clear_symbols(void);
 
 #endif

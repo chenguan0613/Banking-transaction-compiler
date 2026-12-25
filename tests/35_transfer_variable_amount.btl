@@ -1,0 +1,5 @@
+account alice;
+account bob;
+money amount = 0.00;
+transfer(alice, bob, amount);
+
