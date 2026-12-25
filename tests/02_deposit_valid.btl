@@ -1,0 +1,3 @@
+account alice;
+deposit(alice, 100.00);
+balance(alice);
