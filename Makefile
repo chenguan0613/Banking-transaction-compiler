@@ -13,7 +13,10 @@ $(SRC)/lex.yy.c: $(SRC)/lexer.l $(SRC)/y.tab.h
 btl: $(SRC)/y.tab.c $(SRC)/lex.yy.c $(SRC)/main.c $(SRC)/symbols.c $(SRC)/symbols.h
 	$(CC) $(CFLAGS) -o $@ $(SRC)/lex.yy.c $(SRC)/y.tab.c $(SRC)/main.c $(SRC)/symbols.c
 
+test: btl
+	./tests/run.sh
+
 clean:
 	rm -f btl $(SRC)/y.tab.c $(SRC)/y.tab.h $(SRC)/lex.yy.c $(SRC)/parser.tab.c $(SRC)/parser.tab.h
 
-.PHONY: all clean
+.PHONY: all test clean

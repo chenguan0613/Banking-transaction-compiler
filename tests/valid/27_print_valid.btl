@@ -1,0 +1,8 @@
+int count = 3;
+money total = 12.50;
+bool active = true;
+string label = "ok";
+print(count);
+print(total);
+print(active);
+print(label);

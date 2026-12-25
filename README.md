@@ -12,10 +12,10 @@ flex -o src/lex.yy.c src/lexer.l
 gcc -Wall -Wextra -O2 -o btl src/lex.yy.c src/y.tab.c src/main.c src/symbols.c
 ```
 
-Run the tests (replace `YOUR_TEST.btl` with the actual filename from the `tests` directory):
+Run the tests (on Linux, `make test` runs all cases under `tests/valid`, `tests/lexical`, `tests/syntax`, and `tests/semantic`):
 
 ```powershell
-.\btl.exe tests\YOUR_TEST.btl
+.\btl.exe tests\valid\valid.btl
 echo "exit=$LASTEXITCODE"
 ```
 

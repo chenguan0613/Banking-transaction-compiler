@@ -1,0 +1,2 @@
+string label = "ready";
+bool same = label == "ready";
