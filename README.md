@@ -37,7 +37,7 @@ Test-Path .\btl.exe
 ### Run all tests
 
 ```powershell
-.\run-tests.ps1
+.\scripts\run-tests.ps1
 ```
 
 ## B. Linux + Nix (Makefile)
@@ -67,7 +67,11 @@ If direnv is configured, you can replace `nix develop` with `direnv allow`. `mak
 
 ### Run all tests
 
-The Linux environment does not have the Windows `run-tests.ps1` script. Verify the tests one by one using `tests/manifest.csv`.
+```bash
+./scripts/run-tests.sh
+```
+
+You can also pass a custom manifest path: `./scripts/run-tests.sh path/to/manifest.csv`.
 
 ## Exit codes
 
