@@ -1,92 +1,78 @@
 # Banking Transaction Compiler
 
-## Execution Method on Windows (PowerShell)
+A Flex/Bison compiler front end. It performs lexical, syntax, and semantic analysis only.
 
-Using Flex 2.5.4, Bison 2.4.1, and MinGW GCC.
+First, go to the project root. In the commands below, replace `YOUR_TEST.btl` with an actual test file name from `tests`.
 
-### Compile
+## A. Windows (PowerShell + GnuWin32)
 
-Run in the project directory:
+### Build
+
+Run the following commands in the same PowerShell window:
 
 ```powershell
+$env:BISON_PKGDATADIR = "C:\PROGRA~2\GnuWin32\share\bison"
 bison -dy -o src/y.tab.c src/parser.y
-flex -o src/lex.yy.c src/lexer.l
-gcc -Wall -Wextra -O2 -o btl src/lex.yy.c src/y.tab.c src/main.c src/symbols.c
+flex src/lexer.l
+Move-Item -Force lex.yy.c src/lex.yy.c
+gcc -Wall -Wextra -O2 -o btl.exe src/lex.yy.c src/y.tab.c src/main.c src/symbols.c
+Test-Path .\btl.exe
 ```
 
-### Run
+- `Test-Path` returns `True` only when `btl.exe` has been generated; `False` means `gcc` failed.
+- If your Bison installation is in a different location, replace the first line with the short path to your Bison data directory. Set it again in every new PowerShell window.
 
-#### 1. Only check if it passes
+### Only check if it passes
 
 ```powershell
-.\btl.exe tests\valid.btl
+.\btl.exe tests\YOUR_TEST.btl
 ```
 
-Output upon passing:
-
-```text
-Lexical analysis: PASSED
-Syntax analysis: PASSED
-Semantic analysis: PASSED
-Compilation successful.
-```
-
-When an error occurs, report only the first lexical, syntactic, or semantic error.
-
-#### 2. Examine the lexical output and symbol table
+### Show tokens and the symbol table
 
 ```powershell
-.\btl.exe -v tests\valid.btl
+.\btl.exe -v tests\YOUR_TEST.btl
 ```
 
-`-v` can also be written as `--verbose`. It provides additional output in three sections:
-
-- `Lexical outputs`: line number, token type, and the original source code text
-- `Symbol table`: name, category, type, scope, initialization status, and current state
-- `Summary`: total number of tokens and the results from each stage
-
-Sample excerpt:
-
-```text
-=== Lexical outputs ===
-Line   Token        Lexeme
-1      ACCOUNT      account
-1      IDENT        alice
-1      ;            ;
-
-=== Symbol table ===
-Name             Kind       Type     Scope  Initialized  Status
-alice            account    account  0      yes          active
-
-=== Summary ===
-Tokens scanned: 15
-Lexical analysis: PASSED
-```
-
-#### 3. Batch Testing
+### Run all tests
 
 ```powershell
 .\run-tests.ps1
 ```
 
-Expected results are provided in `tests/manifest.csv`; the script does not hardcode the list of test files. It verifies whether each test passes and, in the event of a failure, checks that it occurred during the correct error phase.
+## B. Linux + Nix (Makefile)
 
-Current results：
+### Build
 
-```text
-Total: 38, mismatches: 0
+After entering the project root:
+
+```bash
+nix develop
+make
 ```
 
-If PowerShell does not allow scripts to run:
+If direnv is configured, you can replace `nix develop` with `direnv allow`. `make` produces the `btl` binary without `.exe`.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\run-tests.ps1
+### Only check if it passes
+
+```bash
+./btl tests/YOUR_TEST.btl
 ```
 
-### Exit code
+### Show tokens and the symbol table
 
-- `0`: Passed
-- `1`: Compilation error(s) present
-- `2`: Invalid arguments or unable to open file
+```bash
+./btl -v tests/YOUR_TEST.btl
+```
 
-For the complete language specification, see [docs/spec.md](docs/spec.md).
+### Run all tests
+
+The Linux environment does not have the Windows `run-tests.ps1` script. Verify the tests one by one using `tests/manifest.csv`.
+
+## Exit codes
+
+- `0`: accepted
+- `1`: compilation error
+- `2`: invalid arguments or unable to open the file
+
+For the complete specification, see [docs/spec.md](docs/spec.md).
