@@ -53,7 +53,7 @@ static void amount_check(Type t){if(t!=TY_MONEY&&t!=TY_INVALID)report("transacti
 %token <str> IDENT
 %token <ival> INT_LIT
 %token MONEY_LIT STRING_LIT TRUE FALSE INVALID
-%token ACCOUNT INT MONEY BOOL STRING DEPOSIT WITHDRAW BALANCE PRINT IF ELSE WHILE
+%token ACCOUNT INT MONEY BOOL STRING DEPOSIT WITHDRAW TRANSFER BALANCE PRINT IF ELSE WHILE
 %token EQ NE LE GE AND OR
 %type <type> type
 %type <expr> expr or_expr and_expr eq_expr rel_expr add_expr mul_expr unary primary
@@ -69,6 +69,7 @@ statement:
     | IDENT '=' expr ';' {Type t=TY_INVALID;if(!lookup_symbol($1,&t,NULL))report("assignment to undeclared variable");else if(t==TY_ACCOUNT)report("cannot assign to account");else if($3.type!=TY_INVALID&&t!=$3.type)report("incompatible assignment type");else if($3.type!=TY_INVALID)assign_symbol($1,NULL);free($1);}
     | DEPOSIT '(' IDENT ',' expr ')' ';' {account_check($3);amount_check($5.type);free($3);}
     | WITHDRAW '(' IDENT ',' expr ')' ';' {account_check($3);amount_check($5.type);free($3);}
+    | TRANSFER '(' IDENT ',' IDENT ',' expr ')' ';' {account_check($3);account_check($5);amount_check($7.type);free($3);free($5);}
     | BALANCE '(' IDENT ')' ';' {account_check($3);free($3);}
     | PRINT '(' expr ')' ';'
     | IF '(' expr ')' {condition($3.type);} block opt_else

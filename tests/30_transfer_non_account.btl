@@ -1,0 +1,3 @@
+int x = 1;
+account bob;
+transfer(x, bob, 10.00);

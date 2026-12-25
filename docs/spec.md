@@ -12,7 +12,7 @@ BTL is a small, statically typed language for declaring bank accounts, depositin
 
 ### Supported constructs
 - Account declarations: `account alice;`
-- Banking statements: `deposit(alice, 100.00);`, `withdraw(alice, 25.00);`, `balance(alice);`
+- Banking statements: `deposit(alice, 100.00);`, `withdraw(alice, 25.00);`, `transfer(alice, bob, 25.00);`, `balance(alice);`
 - Balance expressions: `money available = balance(alice);`
 - Types: `int`, `money`, `bool`, `string`, plus the special declaration type `account`
 - Variable declarations, assignments, arithmetic, comparisons, logical expressions
@@ -28,7 +28,7 @@ BTL is case-sensitive. ASCII spaces, tabs and newlines separate tokens but do no
 
 | Token category | Examples / rule |
 |---|---|
-| Keywords | `account`, `int`, `money`, `bool`, `string`, `deposit`, `withdraw`, `balance`, `print`, `if`, `else`, `while`, `true`, `false` |
+| Keywords | `account`, `int`, `money`, `bool`, `string`, `deposit`, `withdraw`, `transfer`, `balance`, `print`, `if`, `else`, `while`, `true`, `false` |
 | Identifier | `[A-Za-z_][A-Za-z0-9_]*`; cannot be a keyword |
 | Integer literal | `0` or `[1-9][0-9]*` |
 | Money literal | `(0|[1-9][0-9]*)\.[0-9]{1,2}` (e.g. `10.0`, `10.50`) |
@@ -116,6 +116,8 @@ For a minimal definite-assignment implementation, variables initialized in their
 
 ## 5. Banking Constructs and Semantics
 
+Banking statements are checked statically by the front end; runtime effects such as balance changes are part of an optional interpreter.
+
 ### 5.1 Account declaration
 
 ```btl
@@ -156,7 +158,18 @@ money available = balance(alice); // Expression: return money
 
 `balance` requires one declared account identifier. As an expression it has type `money`. As a statement it displays the current balance if runtime execution is implemented.
 
-### 5.5 Print
+### 5.5 Transfer
+
+```btl
+transfer(alice, bob, 25.00);
+```
+
+- `transfer(sender, receiver, amount);` takes two declared account identifiers and a `money` expression.
+- The first account is the sender and the second is the receiver.
+- At runtime, amount must be greater than zero and no greater than the sender's available balance; the sender is debited and the receiver credited atomically.
+- Invalid arguments or insufficient funds reject the transaction without changing either balance.
+
+### 5.6 Print
 
 ```btl
 print("hello");
@@ -200,7 +213,7 @@ The grammar below is a readable language definition. Convert it into Bison produ
 ```ebnf
 program          = statement* EOF ;
 statement        = account_decl | variable_decl | assignment
-                 | deposit_stmt | withdraw_stmt | balance_stmt | print_stmt
+                 | deposit_stmt | withdraw_stmt | transfer_stmt | balance_stmt | print_stmt
                  | if_stmt | while_stmt | block ;
 account_decl     = "account" IDENTIFIER ";" ;
 variable_decl    = type IDENTIFIER ("=" expression)? ";" ;
@@ -208,6 +221,7 @@ type             = "int" | "money" | "bool" | "string" ;
 assignment       = IDENTIFIER "=" expression ";" ;
 deposit_stmt     = "deposit" "(" IDENTIFIER "," expression ")" ";" ;
 withdraw_stmt    = "withdraw" "(" IDENTIFIER "," expression ")" ";" ;
+transfer_stmt    = "transfer" "(" IDENTIFIER "," IDENTIFIER "," expression ")" ";" ;
 balance_stmt     = balance_expr ";" ;
 balance_expr     = "balance" "(" IDENTIFIER ")" ;
 print_stmt       = "print" "(" expression ")" ";" ;
@@ -241,7 +255,8 @@ The symbol table records at least `name`, `kind`, `type`, `scope`, and initializ
 7. Banking operation using a non-account first argument.
 8. Banking operation using a non-money amount.
 9. `balance()` using an undeclared or non-account name.
-10. Access to an out-of-scope variable.
+10. `transfer()` with an undeclared or non-account sender/receiver.
+11. Access to an out-of-scope variable.
 
 A syntactically valid program may still fail semantic analysis. The compiler must not report success if any lexical, syntax, or semantic error remains.
 

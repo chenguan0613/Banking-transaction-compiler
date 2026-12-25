@@ -1,0 +1,2 @@
+account alice;
+transfer(alice, bob, 10.00);

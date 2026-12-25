@@ -26,6 +26,7 @@ ID [A-Za-z_][A-Za-z0-9_]*
 "string"         return STRING;
 "deposit"        return DEPOSIT;
 "withdraw"       return WITHDRAW;
+"transfer"       return TRANSFER;
 "balance"        return BALANCE;
 "print"          return PRINT;
 "if"             return IF;

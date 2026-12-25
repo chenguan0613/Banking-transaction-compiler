@@ -1,0 +1,6 @@
+account alice;
+account bob;
+deposit(alice, 100.00);
+transfer(alice, bob, 25.00);
+transfer(alice, bob, balance(alice) / 2);
+print(balance(bob));
