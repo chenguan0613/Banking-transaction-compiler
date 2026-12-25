@@ -1,0 +1,9 @@
+account alice;
+int n = 1;
+bool ok = true;
+string text = "x";
+print(n);
+print(balance(alice));
+print(ok);
+print(text);
+

@@ -46,6 +46,7 @@ static void semantic_errorf(const char *fmt, ...)
     vsnprintf(message, sizeof(message), fmt, args);
     va_end(args);
 
+    fflush(stdout);
     fprintf(stderr, "Semantic error at line %d: %s\n", yylineno, message);
     semantic_errors++;
     longjmp(compile_abort_jmp, 1);
@@ -527,6 +528,7 @@ primary : INT_LIT
 void yyerror(const char *s)
 {
     if (lexical_errors == 0) {
+        fflush(stdout);
         fprintf(stderr, "Syntax error at line %d: %s\n", yylineno, s);
         syntax_errors++;
     }
