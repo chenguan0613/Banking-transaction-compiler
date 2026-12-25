@@ -353,7 +353,7 @@ Required checks include:
 16. `int` literal outside the 32-bit range, or `money` literal outside the 64-bit “cent” range.
 17. Literal zero as a divisor: `0` for integer division/modulo or `money / int`; `0.00` for `money / money` or `money % money`.
 18. A `transfer` whose amount is a literal not greater than zero.
-19. A `deposit`/`withdraw` amount that is not a literal is not checked for positivity or divisibility by 10; this version intentionally omits those checks.
+19. No compile-time positivity or multiple-of-10 check is required for `deposit`/`withdraw` amounts; this version intentionally omits those checks.
 
 A syntactically valid program may still fail semantic analysis. The compiler
 must not report success if any lexical, syntax, or semantic error remains.
