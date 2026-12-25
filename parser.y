@@ -1,9 +1,16 @@
 %error-verbose
 
+%code requires {
+#include "symbols.h"
+}
+
 %{
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
+#include <string.h>
+#include <limits.h>
+#include <setjmp.h>
 #include "symbols.h"
 
 int yylex(void);
@@ -14,6 +21,21 @@ extern int lexical_errors;
 
 int semantic_errors = 0;
 int syntax_errors = 0;
+jmp_buf compile_abort_jmp;
+
+static ExprInfo make_expr(int type, int is_literal, long long value)
+{
+    ExprInfo result;
+    result.type = type;
+    result.is_literal = is_literal;
+    result.value = value;
+    return result;
+}
+
+static ExprInfo invalid_expr(void)
+{
+    return make_expr(TY_INVALID, 0, 0);
+}
 
 static void semantic_errorf(const char *fmt, ...)
 {
@@ -26,169 +48,206 @@ static void semantic_errorf(const char *fmt, ...)
 
     fprintf(stderr, "Semantic error at line %d: %s\n", yylineno, message);
     semantic_errors++;
+    longjmp(compile_abort_jmp, 1);
 }
 
-static int value_type(const char *name)
+static ExprInfo value_type(const char *name)
 {
     Type t;
     int initialized;
 
     if (!lookup_symbol(name, &t, &initialized)) {
         semantic_errorf("undeclared identifier '%s'", name);
-        return TY_INVALID;
+        return invalid_expr();
     }
     if (t == TY_ACCOUNT) {
         semantic_errorf("account '%s' cannot be used as a value", name);
-        return TY_INVALID;
+        return invalid_expr();
     }
     if (!initialized) {
         semantic_errorf("variable '%s' must be initialized before use", name);
-        return TY_INVALID;
+        return invalid_expr();
     }
-    return (int)t;
+    return make_expr((int)t, 0, 0);
 }
 
-static int check_account_argument(const char *name)
+static void check_account_argument(const char *name)
 {
     Type t;
 
     if (!lookup_symbol(name, &t, NULL)) {
         semantic_errorf("undeclared account '%s'", name);
-        return 0;
+        return;
     }
     if (t != TY_ACCOUNT) {
         semantic_errorf("'%s' is not an account", name);
-        return 0;
     }
-    return 1;
 }
 
-static int check_money_expression(int expression_type)
+static void check_money_expression(ExprInfo amount)
 {
-    if (expression_type == TY_INVALID) {
-        return 0;
+    if (amount.type != TY_MONEY) {
+        semantic_errorf("transaction amount must be money, got %s",
+                        type_name((Type)amount.type));
     }
-    if (expression_type != TY_MONEY) {
-        semantic_errorf("transaction amount must be money");
-        return 0;
-    }
-    return 1;
 }
 
-static int arithmetic_type(int left, int right, int operator)
+static void check_condition(ExprInfo condition)
 {
-    Type a = (Type)left;
-    Type b = (Type)right;
-
-    if (a == TY_INVALID || b == TY_INVALID) {
-        return TY_INVALID;
+    if (condition.type != TY_BOOL) {
+        semantic_errorf("condition must be bool, got %s",
+                        type_name((Type)condition.type));
     }
+}
+
+static void check_printable(ExprInfo expression)
+{
+    if (expression.type != TY_INT && expression.type != TY_MONEY
+        && expression.type != TY_BOOL && expression.type != TY_STRING) {
+        semantic_errorf("print argument must be int, money, bool, or string");
+    }
+}
+
+static void check_transfer_amount(ExprInfo amount)
+{
+    check_money_expression(amount);
+    if (amount.is_literal && amount.value <= 0) {
+        semantic_errorf("transfer amount literal must be greater than zero");
+    }
+}
+
+static ExprInfo int_literal_expr(LiteralInfo literal)
+{
+    if (literal.overflow || literal.value > 2147483647LL) {
+        semantic_errorf("integer literal out of 32-bit range");
+        return invalid_expr();
+    }
+    return make_expr(TY_INT, 1, literal.value);
+}
+
+static ExprInfo money_literal_expr(LiteralInfo literal)
+{
+    if (literal.overflow) {
+        semantic_errorf("money literal out of 64-bit cent range");
+        return invalid_expr();
+    }
+    return make_expr(TY_MONEY, 1, literal.value);
+}
+
+static ExprInfo arithmetic_type(ExprInfo left, ExprInfo right, int operator)
+{
+    Type a = (Type)left.type;
+    Type b = (Type)right.type;
+    Type result = TY_INVALID;
 
     if (a == TY_INT && b == TY_INT) {
-        return TY_INT;
+        result = TY_INT;
+    } else if (a == TY_MONEY && b == TY_MONEY
+               && (operator == '+' || operator == '-')) {
+        result = TY_MONEY;
+    } else if (a == TY_MONEY && b == TY_MONEY && operator == '/') {
+        result = TY_INT;
+    } else if (a == TY_MONEY && b == TY_MONEY && operator == '%') {
+        result = TY_MONEY;
+    } else if (((a == TY_MONEY && b == TY_INT) || (a == TY_INT && b == TY_MONEY))
+               && operator == '*') {
+        result = TY_MONEY;
+    } else if (a == TY_MONEY && b == TY_INT && operator == '/') {
+        result = TY_MONEY;
     }
 
-    if (a == TY_MONEY && b == TY_MONEY && (operator == '+' || operator == '-')) {
-        return TY_MONEY;
+    if (result == TY_INVALID) {
+        semantic_errorf("invalid arithmetic operation: %s %c %s",
+                        type_name(a), operator, type_name(b));
+        return invalid_expr();
     }
 
-    if (((a == TY_MONEY && b == TY_INT) || (a == TY_INT && b == TY_MONEY))
-        && operator == '*') {
-        return TY_MONEY;
+    if ((operator == '/' || operator == '%') && right.is_literal
+        && right.value == 0) {
+        semantic_errorf("division by zero");
+        return invalid_expr();
     }
 
-    if (a == TY_MONEY && b == TY_INT && operator == '/') {
-        return TY_MONEY;
-    }
-
-    semantic_errorf("invalid arithmetic operation: %s %c %s",
-                    type_name(a), operator, type_name(b));
-    return TY_INVALID;
+    return make_expr((int)result, 0, 0);
 }
 
-static int comparison_type(int left, int right, int equality)
+static ExprInfo comparison_type(ExprInfo left, ExprInfo right, int equality)
 {
-    Type a = (Type)left;
-    Type b = (Type)right;
-
-    if (a == TY_INVALID || b == TY_INVALID) {
-        return TY_INVALID;
-    }
+    Type a = (Type)left.type;
+    Type b = (Type)right.type;
 
     if (a != b) {
         semantic_errorf("incompatible comparison operands: %s and %s",
                         type_name(a), type_name(b));
-        return TY_INVALID;
+        return invalid_expr();
     }
 
     if (a == TY_INT || a == TY_MONEY) {
-        return TY_BOOL;
+        return make_expr(TY_BOOL, 0, 0);
     }
 
-    if (equality && a == TY_BOOL) {
-        return TY_BOOL;
+    if (equality && (a == TY_BOOL || a == TY_STRING)) {
+        return make_expr(TY_BOOL, 0, 0);
     }
 
     semantic_errorf("incompatible comparison operands: %s and %s",
                     type_name(a), type_name(b));
-    return TY_INVALID;
+    return invalid_expr();
 }
 
-static int logical_type(int left, int right)
+static ExprInfo logical_type(ExprInfo left, ExprInfo right)
 {
-    if (left == TY_INVALID || right == TY_INVALID) {
-        return TY_INVALID;
+    if (left.type != TY_BOOL || right.type != TY_BOOL) {
+        semantic_errorf("logical operands must be bool, got %s and %s",
+                        type_name((Type)left.type), type_name((Type)right.type));
+        return invalid_expr();
     }
-    if (left == TY_BOOL && right == TY_BOOL) {
-        return TY_BOOL;
-    }
-
-    semantic_errorf("logical operands must be bool");
-    return TY_INVALID;
+    return make_expr(TY_BOOL, 0, 0);
 }
 
-static int unary_type(int operand, int operator)
+static ExprInfo unary_type(ExprInfo operand, int operator)
 {
-    if (operand == TY_INVALID) {
-        return TY_INVALID;
-    }
     if (operator == '-') {
-        if (operand == TY_INT || operand == TY_MONEY) {
-            return operand;
+        if (operand.type != TY_INT && operand.type != TY_MONEY) {
+            semantic_errorf("unary '-' requires int or money, got %s",
+                            type_name((Type)operand.type));
+            return invalid_expr();
         }
-        semantic_errorf("unary '-' requires int or money");
-        return TY_INVALID;
-    }
-    if (operator == '!') {
-        if (operand == TY_BOOL) {
-            return TY_BOOL;
+        if (operand.is_literal) {
+            return make_expr(operand.type, 1, -operand.value);
         }
-        semantic_errorf("unary '!' requires bool");
-        return TY_INVALID;
+        return make_expr(operand.type, 0, 0);
     }
-    semantic_errorf("unsupported unary operator");
-    return TY_INVALID;
-}
 
-static void check_condition(int expression_type)
-{
-    if (expression_type != TY_BOOL && expression_type != TY_INVALID) {
-        semantic_errorf("condition must be bool");
+    if (operator == '!') {
+        if (operand.type != TY_BOOL) {
+            semantic_errorf("unary '!' requires bool, got %s",
+                            type_name((Type)operand.type));
+            return invalid_expr();
+        }
+        return make_expr(TY_BOOL, 0, 0);
     }
+
+    semantic_errorf("unsupported unary operator");
+    return invalid_expr();
 }
 %}
 
 %union {
     char *str;
     int type;
+    LiteralInfo lit;
+    ExprInfo expr;
 }
 
-%token ACCOUNT INT MONEY BOOL DEPOSIT WITHDRAW BALANCE IF ELSE WHILE TRUE FALSE
+%token ACCOUNT INT MONEY BOOL STRING DEPOSIT WITHDRAW TRANSFER BALANCE IF ELSE WHILE TRUE FALSE PRINT
 %token <str> IDENT
-%token INT_LIT MONEY_LIT
+%token <lit> INT_LIT MONEY_LIT
+%token STRING_LIT
 %token EQ NE LE GE AND OR
 
-%type <type> type expr or_expr and_expr eq_expr rel_expr add_expr mul_expr unary primary
+%type <type> type
+%type <expr> expr or_expr and_expr eq_expr rel_expr add_expr mul_expr unary primary
 
 %start program
 
@@ -220,14 +279,13 @@ statement : ACCOUNT IDENT ';'
     | type IDENT '=' expr ';'
     {
         Type declared = (Type)$1;
-        int valid_initializer = ($4 != TY_INVALID && (Type)$4 == declared);
 
-        if (!declare_symbol($2, declared, valid_initializer)) {
-            semantic_errorf("duplicate declaration of '%s'", $2);
-        }
-        if ($4 != TY_INVALID && (Type)$4 != declared) {
+        if ((Type)$4.type != declared) {
             semantic_errorf("initializer for '%s' must have type %s, got %s",
-                            $2, type_name(declared), type_name((Type)$4));
+                            $2, type_name(declared), type_name((Type)$4.type));
+        }
+        if (!declare_symbol($2, declared, 1)) {
+            semantic_errorf("duplicate declaration of '%s'", $2);
         }
         free($2);
     }
@@ -240,10 +298,10 @@ statement : ACCOUNT IDENT ';'
             semantic_errorf("undeclared identifier '%s'", $1);
         } else if (target_type == TY_ACCOUNT) {
             semantic_errorf("account '%s' cannot be assigned", $1);
-        } else if ($3 != TY_INVALID && (Type)$3 != target_type) {
+        } else if ((Type)$3.type != target_type) {
             semantic_errorf("cannot assign %s to %s variable '%s'",
-                            type_name((Type)$3), type_name(target_type), $1);
-        } else if ($3 != TY_INVALID) {
+                            type_name((Type)$3.type), type_name(target_type), $1);
+        } else {
             set_initialized($1);
         }
         free($1);
@@ -260,10 +318,25 @@ statement : ACCOUNT IDENT ';'
         check_money_expression($5);
         free($3);
     }
+    | TRANSFER '(' IDENT ',' IDENT ',' expr ')' ';'
+    {
+        check_account_argument($3);
+        check_account_argument($5);
+        if (strcmp($3, $5) == 0) {
+            semantic_errorf("cannot transfer to the same account");
+        }
+        check_transfer_amount($7);
+        free($3);
+        free($5);
+    }
     | BALANCE '(' IDENT ')' ';'
     {
         check_account_argument($3);
         free($3);
+    }
+    | PRINT '(' expr ')' ';'
+    {
+        check_printable($3);
     }
     | IF '(' expr ')'
     {
@@ -301,9 +374,10 @@ block : '{'
     }
     ;
 
-type : INT   { $$ = TY_INT; }
-    | MONEY { $$ = TY_MONEY; }
-    | BOOL  { $$ = TY_BOOL; }
+type : INT    { $$ = TY_INT; }
+    | MONEY   { $$ = TY_MONEY; }
+    | BOOL    { $$ = TY_BOOL; }
+    | STRING  { $$ = TY_STRING; }
     ;
 
 expr : or_expr { $$ = $1; }
@@ -407,25 +481,29 @@ unary : primary
     }
     | '!' unary
     {
-        $$= unary_type($2, '!');
+        $$ = unary_type($2, '!');
     }
     ;
 
 primary : INT_LIT
     {
-        $$ = TY_INT;
+        $$ = int_literal_expr($1);
     }
     | MONEY_LIT
     {
-        $$ = TY_MONEY;
+        $$ = money_literal_expr($1);
+    }
+    | STRING_LIT
+    {
+        $$ = make_expr(TY_STRING, 0, 0);
     }
     | TRUE
     {
-        $$ = TY_BOOL;
+        $$ = make_expr(TY_BOOL, 0, 0);
     }
     | FALSE
     {
-        $$ = TY_BOOL;
+        $$ = make_expr(TY_BOOL, 0, 0);
     }
     | IDENT
     {
@@ -434,11 +512,8 @@ primary : INT_LIT
     }
     | BALANCE '(' IDENT ')'
     {
-        if (check_account_argument($3)) {
-            $$ = TY_MONEY;
-        } else {
-            $$ = TY_INVALID;
-        }
+        check_account_argument($3);
+        $$ = make_expr(TY_MONEY, 0, 0);
         free($3);
     }
     | '(' expr ')'

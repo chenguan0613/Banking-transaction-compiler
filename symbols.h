@@ -9,8 +9,22 @@ typedef enum
     TY_INT,
     TY_MONEY,
     TY_BOOL,
+    TY_STRING,
     TY_ACCOUNT
 } Type;
+
+typedef struct
+{
+    int overflow;
+    long long value;
+} LiteralInfo;
+
+typedef struct
+{
+    int type;
+    int is_literal;
+    long long value;
+} ExprInfo;
 
 const char *type_name(Type t);
 

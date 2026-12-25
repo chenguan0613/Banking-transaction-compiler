@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <setjmp.h>
 
 #include "symbols.h"
 
@@ -9,6 +10,7 @@ extern int yyparse(void);
 extern int lexical_errors;
 extern int syntax_errors;
 extern int semantic_errors;
+extern jmp_buf compile_abort_jmp;
 
 int main(int argc, char **argv)
 {
@@ -29,7 +31,11 @@ int main(int argc, char **argv)
     }
 
     yyin = source;
-    parse_result = yyparse();
+    if (setjmp(compile_abort_jmp) == 0) {
+        parse_result = yyparse();
+    } else {
+        parse_result = 1;
+    }
 
     fclose(source);
     clear_symbols();

@@ -37,6 +37,8 @@ const char *type_name(Type t)
         return "money";
     case TY_BOOL:
         return "bool";
+    case TY_STRING:
+        return "string";
     case TY_ACCOUNT:
         return "account";
     default:
