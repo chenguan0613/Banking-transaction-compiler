@@ -2,6 +2,7 @@
 #define SYMBOLS_H
 #include <stddef.h>
 typedef enum { TY_INVALID = 0, TY_INT, TY_MONEY, TY_BOOL, TY_STRING, TY_ACCOUNT } Type;
+typedef struct { Type type; int known; long long value; } ExprInfo;
 const char * type_name(Type t);
 void enter_scope(void);
 void leave_scope(void);

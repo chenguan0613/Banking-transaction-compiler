@@ -44,7 +44,7 @@ ID [A-Za-z_][A-Za-z0-9_]*
 {DIGIT}+"."{DIGIT}{3,}   return bad(yytext);
 {DIGIT}+"."{DIGIT}{1,2}  return MONEY_LIT;
 {DIGIT}+"."              return bad(yytext);
-{DIGIT}+         return INT_LIT;
+{DIGIT}+         {yylval.ival=strtoll(yytext,NULL,10);return INT_LIT;}
 {ID}             {yylval.str=copy_text(yytext);return IDENT;}
 [+*/%(){};,=<>!-] return yytext[0];
 .                return bad(yytext);

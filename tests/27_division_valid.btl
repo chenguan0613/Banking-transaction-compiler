@@ -1,0 +1,6 @@
+int a = 10 / 2;
+money b = 10.00 / 4;
+int c = 10 % 3;
+int d = 2;
+int e = 10 / d;
+print(a + c + e);

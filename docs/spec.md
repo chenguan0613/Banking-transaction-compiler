@@ -69,7 +69,7 @@ There are **no implicit conversions** between `int`, `money`, `bool`, and `strin
 | Any arithmetic involving `bool` | — | No |
 | `%` involving `money` | — | No |
 
-Integer division truncates toward zero. `money / int` rounds to the nearest cent, with exact ties rounded to even. Division by zero and arithmetic overflow are runtime errors; an implementation may also reject statically obvious cases such as `10 / 0`. Unary `-` accepts `int` or `money`; unary `!` accepts `bool`.
+Integer division truncates toward zero. `money / int` rounds to the nearest cent, with exact ties rounded to even. Arithmetic overflow is a runtime error. Division or modulo by a constant expression that evaluates to zero (e.g. `10 / 0` or `x % (3 - 3)`) is rejected at compile time as a semantic error. Unary `-` accepts `int` or `money`; unary `!` accepts `bool`.
 
 ### Comparison and logic
 - `<`, `<=`, `>`, `>=`: operands must both be `int` or both be `money`; result is `bool`.
