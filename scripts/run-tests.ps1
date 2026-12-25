@@ -4,7 +4,7 @@ param(
     [string]$ManifestPath
 )
 
-$root = $PSScriptRoot
+$root = Split-Path -Parent $PSScriptRoot
 
 if (-not $ManifestPath) {
     $ManifestPath = Join-Path $root 'tests\manifest.csv'
