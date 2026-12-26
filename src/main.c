@@ -28,43 +28,32 @@ int main(int argc, char **argv)
     const char *source_path = NULL;
     int i;
 
-    for (i = 1; i < argc; i++)
-    {
-        if (strcmp(argv[i], "-v") == 0 || strcmp(argv[i], "--verbose") == 0)
-        {
+    for (i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "-v") == 0 || strcmp(argv[i], "--verbose") == 0) {
             verbose_mode = 1;
-        }
-        else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0)
-        {
+        } else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
             print_usage(stdout, argv[0]);
             return 0;
-        }
-        else if (source_path == NULL)
-        {
+        } else if (source_path == NULL) {
             source_path = argv[i];
-        }
-        else
-        {
+        } else {
             print_usage(stderr, argv[0]);
             return 2;
         }
     }
 
-    if (source_path == NULL)
-    {
+    if (source_path == NULL) {
         print_usage(stderr, argv[0]);
         return 2;
     }
 
     source = fopen(source_path, "r");
-    if (source == NULL)
-    {
+    if (source == NULL) {
         fprintf(stderr, "Cannot open source file: %s\n", source_path);
         return 2;
     }
 
-    if (verbose_mode)
-    {
+    if (verbose_mode) {
         printf("=== Lexical outputs ===\n");
         printf("%-6s %-12s %s\n", "Line", "Token", "Lexeme");
     }
@@ -76,8 +65,7 @@ int main(int argc, char **argv)
         parse_result = 1;
     }
 
-    if (verbose_mode)
-    {
+    if (verbose_mode) {
         printf("\n=== Symbol table ===\n");
         print_symbol_table();
     }
@@ -85,14 +73,12 @@ int main(int argc, char **argv)
     fclose(source);
     clear_symbols();
 
-    if (verbose_mode)
-    {
+    if (verbose_mode) {
         printf("\n=== Summary ===\n");
         printf("Tokens scanned: %d\n", token_count);
     }
 
-    if (lexical_errors != 0 || syntax_errors != 0 || semantic_errors != 0 || parse_result != 0)
-    {
+    if (lexical_errors != 0 || syntax_errors != 0 || semantic_errors != 0 || parse_result != 0) {
         fprintf(stderr, "Compilation failed. "
                         "(lexical: %d, syntax: %d, semantic: %d)\n",
                 lexical_errors, syntax_errors, semantic_errors);

@@ -1,9 +1,10 @@
 # BTL: Banking Transaction Language
+
 ## Syntax and Semantics Specification (Simplified v1.0)
 
-**Project:** Banking Transaction Compiler (Deposits, Withdrawals, Balance)  
-**Implementation:** Flex, Bison, C  
-**File extension:** `.btl`  
+**Project:** Banking Transaction Compiler (Deposits, Withdrawals, Balance)
+**Implementation:** Flex, Bison, C
+**File extension:** `.btl`
 **Status:** Front-end specification; runtime execution is not part of this version.
 
 ## 1. Purpose and Scope
@@ -61,9 +62,12 @@ and `}`. Comments are ignored.
 | Comments | `//` to end of line; `/* ... */` (not nested) |
 
 A negative number is unary `-` followed by a positive literal, not a separate
-negative token. Money literals must include a decimal point: `100` is `int`;
-`100.00` is `money`. More than two digits after the decimal point is an invalid
-money literal. Literal range checks are specified in Section 8.
+negative token. The minimum signed `int` and `money` values may be written as
+`-2147483648` and `-92233720368547758.08`; the boundary magnitude is accepted
+only when it is used as the operand of unary minus. Money literals must include
+a decimal point: `100` is `int`; `100.00` is `money`. More than two digits after
+the decimal point is an invalid money literal. Literal range checks are
+specified in Section 8.
 
 At the source level, `money` literals denote RM amounts. The implementation does
 not use `double`; any future runtime representation is expected to use signed
@@ -172,10 +176,11 @@ amount = amount + 25.50;
 - Account declarations and variables share the same symbol-table namespace within a scope.
 
 For the definite-assignment check, variables initialized in their declaration or
-assigned unconditionally in the same block are safe to read. Assignments made
-only inside a conditional branch or loop are not assumed to have happened after
-that construct. This is a conservative analysis; a stronger control-flow
-analysis is not required.
+assigned unconditionally in the same block are safe to read. For an `if`
+statement with an `else` branch, a variable is definitely initialized after the
+`if` if it was initialized before the statement or initialized at the end of both
+branches. For an `if` statement without an `else` branch and for `while` loops,
+assignments made inside the construct are not assumed to have happened after it.
 
 Account declarations have no runtime balance state in this version. The
 compiler records them for static checking of banking operations.
@@ -204,7 +209,8 @@ deposit(alice, 100.00);
 - Second argument must be an expression of type `money`.
 - Exactly two arguments are required.
 - This is a statement, not an expression.
-- No compile-time positivity or multiple-of-10 check is required for the amount.
+- If the amount argument is a numeric literal (a money literal, optionally preceded by unary minus), it must be greater than zero. This is checked at compile time.
+- No compile-time multiple-of-10 check is required for the amount.
 - The operation is not executed in this version.
 
 ### 5.3 Withdraw
@@ -215,7 +221,7 @@ withdraw(alice, 25.00);
 
 - The same static argument rules as `deposit` apply.
 - Exactly two arguments are required.
-- No compile-time positivity, multiple-of-10, or balance check is required for the amount.
+- No compile-time multiple-of-10 or balance check is required for the amount.
 - The operation is not executed in this version.
 
 ### 5.4 Balance query
@@ -352,8 +358,8 @@ Required checks include:
 15. String operands using an operation other than `==` or `!=`.
 16. `int` literal outside the 32-bit range, or `money` literal outside the 64-bit “cent” range.
 17. Literal zero as a divisor: `0` for integer division/modulo or `money / int`; `0.00` for `money / money` or `money % money`.
-18. A `transfer` whose amount is a literal not greater than zero.
-19. No compile-time positivity or multiple-of-10 check is required for `deposit`/`withdraw` amounts; this version intentionally omits those checks.
+18. A `deposit`, `withdraw`, or `transfer` whose amount is a literal not greater than zero.
+19. No compile-time multiple-of-10 check is required for `deposit`/`withdraw` amounts; this version intentionally omits that check.
 
 A syntactically valid program may still fail semantic analysis. The compiler
 must not report success if any lexical, syntax, or semantic error remains.
@@ -447,7 +453,7 @@ error handling for at least 15 tests. The following matrix is a starting point.
 | T23 | Valid `money / money` and `money % money` | Accept |
 | T24 | Valid transfer between two accounts | Accept |
 | T25 | Transfer to same account | Semantic error |
-| T26 | Transfer with a literal amount ≤ 0 | Semantic error |
+| T26 | Deposit, withdraw, or transfer with a literal amount ≤ 0 | Semantic error |
 | T27 | Valid `print` expression | Accept |
 | T28 | `print(account)` | Semantic error |
 | T29 | `int` or `money` literal out of range | Semantic error |
