@@ -14,7 +14,7 @@ Run the following commands in the same PowerShell window:
 $env:BISON_PKGDATADIR = "C:\PROGRA~2\GnuWin32\share\bison"
 bison -dy -o src/y.tab.c src/parser.y
 cd src
-flex src/lexer.l
+flex lexer.l
 cd ..
 gcc -Wall -Wextra -O2 -o btl.exe src/lex.yy.c src/y.tab.c src/main.c src/symbols.c
 Test-Path .\btl.exe
