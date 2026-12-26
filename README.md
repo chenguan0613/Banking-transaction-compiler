@@ -74,6 +74,14 @@ If direnv is configured, you can replace `nix develop` with `direnv allow`. `mak
 
 You can also pass a custom manifest path: `./scripts/run-tests.sh path/to/manifest.csv`.
 
+The manifest is maintained by hand; it is not generated automatically. Its columns are:
+
+```text
+File,Expected,ErrorPhase,ExpectedLine,ExpectedText
+```
+
+`ExpectedLine` and `ExpectedText` may be left empty. When present, the test runner checks the reported error line and a substring of the diagnostic output.
+
 ## Exit codes
 
 - `0`: accepted

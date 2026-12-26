@@ -23,8 +23,8 @@ trim() {
     printf '%s' "$s"
 }
 
-printf '%-36s %-8s %-13s %-8s %-11s %s\n' \
-    "Test" "Expected" "ExpectedPhase" "Actual" "ActualPhase" "Result"
+printf '%-34s %-8s %-8s %-5s %-28s %-8s %-9s %-5s %s\n' \
+    "Test" "Expected" "Phase" "Line" "Text" "Actual" "ActPhase" "ActLine" "Result"
 
 total=0
 mismatches=0
@@ -38,18 +38,23 @@ while IFS= read -r line || [[ -n "$line" ]]; do
         continue
     fi
 
-    IFS=, read -r file expected error_phase _ <<< "$line"
+    IFS=, read -r file expected error_phase expected_line expected_text _ <<< "$line"
     file="$(trim "$file")"
     expected="$(trim "$expected")"
     expected_phase="$(trim "$error_phase")"
+    expected_line="$(trim "$expected_line")"
+    expected_text="$(trim "$expected_text")"
     [[ -z "$expected_phase" ]] && expected_phase="-"
+    expected_line_display="${expected_line:--}"
+    expected_text_display="${expected_text:--}"
 
     total=$((total + 1))
 
     test_file="$tests_dir/$file"
     if [[ ! -f "$test_file" ]]; then
-        printf '%-36s %-8s %-13s %-8s %-11s %s\n' \
-            "$file" "$expected" "$expected_phase" "missing" "missing" "MISSING"
+        printf '%-34s %-8s %-8s %-5s %-28s %-8s %-9s %-5s %s\n' \
+            "$file" "$expected" "$expected_phase" "$expected_line_display" \
+            "$expected_text_display" "missing" "missing" "-" "MISSING"
         mismatches=$((mismatches + 1))
         continue
     fi
@@ -57,31 +62,54 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     output="$("$exe" "$test_file" 2>&1)"
     exit_code=$?
 
+    actual=""
+    actual_phase="-"
+    actual_line=""
+    actual_text=""
+
     if (( exit_code == 0 )); then
         actual="accept"
-        actual_phase="-"
-    else
+    elif (( exit_code == 1 )); then
         actual="reject"
-        if [[ "$output" == *"Lexical error at line"* ]]; then
-            actual_phase="lexical"
-        elif [[ "$output" == *"Syntax error at line"* ]]; then
-            actual_phase="syntax"
-        elif [[ "$output" == *"Semantic error at line"* ]]; then
-            actual_phase="semantic"
-        else
-            actual_phase="unknown"
-        fi
+        case "$output" in
+            *"Lexical error at line"*) actual_phase="lexical" ;;
+            *"Syntax error at line"*) actual_phase="syntax" ;;
+            *"Semantic error at line"*) actual_phase="semantic" ;;
+            *) actual_phase="unknown" ;;
+        esac
+
+        while IFS= read -r diagnostic; do
+            diagnostic="${diagnostic%$'\r'}"
+            if [[ "$diagnostic" =~ ^(Lexical|Syntax|Semantic)\ error\ at\ line\ ([0-9]+):\ (.*)$ ]]; then
+                actual_line="${BASH_REMATCH[2]}"
+                actual_text="${BASH_REMATCH[3]}"
+                break
+            fi
+        done <<< "$output"
+    else
+        actual="runtime-error"
+        actual_phase="unknown"
+    fi
+    actual_line_display="${actual_line:--}"
+
+    result="OK"
+    [[ "$expected" == "$actual" ]] || result="MISMATCH"
+    [[ "$expected_phase" == "$actual_phase" ]] || result="MISMATCH"
+    if [[ -n "$expected_line" && "$expected_line" != "$actual_line" ]]; then
+        result="MISMATCH"
+    fi
+    if [[ -n "$expected_text" && "$output" != *"$expected_text"* ]]; then
+        result="MISMATCH"
     fi
 
-    if [[ "$expected" == "$actual" && "$expected_phase" == "$actual_phase" ]]; then
-        result="OK"
-    else
-        result="MISMATCH"
+    if [[ "$result" != "OK" ]]; then
         mismatches=$((mismatches + 1))
     fi
 
-    printf '%-36s %-8s %-13s %-8s %-11s %s\n' \
-        "$file" "$expected" "$expected_phase" "$actual" "$actual_phase" "$result"
+    printf '%-34s %-8s %-8s %-5s %-28s %-8s %-9s %-5s %s\n' \
+        "$file" "$expected" "$expected_phase" "$expected_line_display" \
+        "$expected_text_display" "$actual" "$actual_phase" \
+        "$actual_line_display" "$result"
 done < "$manifest"
 
 echo "Total: $total, mismatches: $mismatches"

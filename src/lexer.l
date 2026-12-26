@@ -1,4 +1,4 @@
-%option noyywrap yylineno
+%option noyywrap yylineno noinput nounput
 %x COMMENT STR
 
 %{
@@ -8,10 +8,28 @@
 #include <limits.h>
 #include "y.tab.h"
 
+/*
+ * Flex 2.5.4 still emits input() even when %option noinput is set.
+ * Suppress the resulting unused-function warning for this generated file.
+ */
+#if defined(__GNUC__)
+#pragma GCC diagnostic ignored "-Wunused-function"
+#endif
+
+#define YY_USER_ACTION do { \
+    yylloc.first_line = yylloc.last_line = yylineno; \
+    yylloc.first_column = yylloc.last_column = 0; \
+} while (0);
+
 extern int verbose_mode;
 
 int lexical_errors = 0;
 int token_count = 0;
+static int string_start_line = 0;
+static int comment_start_line = 0;
+#define MAX_OPEN_BRACES 1024
+static int open_brace_lines[MAX_OPEN_BRACES];
+static int open_brace_count = 0;
 
 static char *copy_text(const char *s)
 {
@@ -25,11 +43,24 @@ static char *copy_text(const char *s)
     return copy;
 }
 
-static void lexical_error(const char *message)
+static void lexical_error_at(int line, const char *message)
 {
     fflush(stdout);
-    fprintf(stderr, "Lexical error at line %d: %s\n", yylineno, message);
+    fprintf(stderr, "Lexical error at line %d: %s\n", line, message);
     lexical_errors++;
+}
+
+static void lexical_error(const char *message)
+{
+    lexical_error_at(yylineno, message);
+}
+
+int unclosed_brace_line(void)
+{
+    if (open_brace_count <= 0 || open_brace_count > MAX_OPEN_BRACES) {
+        return 0;
+    }
+    return open_brace_lines[open_brace_count - 1];
 }
 
 static const char *token_name(int token)
@@ -130,7 +161,7 @@ static void trace_string_token(int line)
 #define RETURN_TOKEN(token) \
     do { trace_token((token), yytext, yylineno); return (token); } while (0)
 
-static int parse_integer_text(const char *s, long long *out)
+static int parse_integer_text(const char *s, unsigned long long *out)
 {
     unsigned long long value = 0;
 
@@ -143,18 +174,15 @@ static int parse_integer_text(const char *s, long long *out)
         s++;
     }
 
-    if (value > (unsigned long long)LLONG_MAX) {
-        return 0;
-    }
-
-    *out = (long long)value;
+    *out = value;
     return 1;
 }
 
-static int parse_money_cents(const char *s, long long *out)
+static int parse_money_cents(const char *s, unsigned long long *out)
 {
     unsigned long long whole = 0;
     unsigned long long fraction = 0;
+    unsigned long long total;
     int fraction_digits = 0;
 
     while (*s != '\0' && *s != '.') {
@@ -188,15 +216,16 @@ static int parse_money_cents(const char *s, long long *out)
         fraction *= 10;
     }
 
-    if (whole > (unsigned long long)LLONG_MAX / 100) {
+    if (whole > ULLONG_MAX / 100) {
         return 0;
     }
 
-    if (whole * 100 + fraction > (unsigned long long)LLONG_MAX) {
+    total = whole * 100;
+    if (total > ULLONG_MAX - fraction) {
         return 0;
     }
 
-    *out = (long long)(whole * 100 + fraction);
+    *out = total + fraction;
     return 1;
 }
 %}
@@ -209,18 +238,23 @@ IDENT    [A-Za-z_][A-Za-z0-9_]*
 
 [ \t\r\n]+          ;
 "//"[^\n]*           ;
-"/*"                BEGIN(COMMENT);
+"/*"                {
+                        comment_start_line = yylineno;
+                        BEGIN(COMMENT);
+                    }
 
 <COMMENT>"*/"       BEGIN(INITIAL);
 <COMMENT>\n         ;
 <COMMENT>.          ;
 <COMMENT><<EOF>>    {
-                        lexical_error("unterminated block comment");
+                        lexical_error_at(comment_start_line,
+                                         "unterminated block comment");
                         BEGIN(INITIAL);
                         return 0;
                     }
 
 \"                  {
+                        string_start_line = yylineno;
                         string_reset();
                         BEGIN(STR);
                     }
@@ -230,13 +264,15 @@ IDENT    [A-Za-z_][A-Za-z0-9_]*
                         return STRING_LIT;
                     }
 <STR>\n             {
-                        lexical_error("unterminated string literal");
+                        lexical_error_at(string_start_line,
+                                         "unterminated string literal");
                         BEGIN(INITIAL);
                         string_reset();
                         return 0;
                     }
 <STR><<EOF>>        {
-                        lexical_error("unterminated string literal");
+                        lexical_error_at(string_start_line,
+                                         "unterminated string literal");
                         BEGIN(INITIAL);
                         string_reset();
                         return 0;
@@ -274,16 +310,16 @@ IDENT    [A-Za-z_][A-Za-z0-9_]*
                     }
 
 {MONEY}             {
-                        long long value = 0;
+                        unsigned long long value = 0;
                         yylval.lit.overflow = parse_money_cents(yytext, &value) ? 0 : 1;
-                        yylval.lit.value = value;
+                        yylval.lit.magnitude = value;
                         trace_token(MONEY_LIT, yytext, yylineno);
                         return MONEY_LIT;
                     }
 {INTEGER}           {
-                        long long value = 0;
+                        unsigned long long value = 0;
                         yylval.lit.overflow = parse_integer_text(yytext, &value) ? 0 : 1;
-                        yylval.lit.value = value;
+                        yylval.lit.magnitude = value;
                         trace_token(INT_LIT, yytext, yylineno);
                         return INT_LIT;
                     }
@@ -302,7 +338,20 @@ IDENT    [A-Za-z_][A-Za-z0-9_]*
                         return IDENT;
                     }
 
-[+\-*/%(){};,=<>!]  RETURN_TOKEN(yytext[0]);
+"{"                 {
+                        if (open_brace_count < MAX_OPEN_BRACES) {
+                            open_brace_lines[open_brace_count] = yylineno;
+                        }
+                        open_brace_count++;
+                        RETURN_TOKEN('{');
+                    }
+"}"                 {
+                        if (open_brace_count > 0) {
+                            open_brace_count--;
+                        }
+                        RETURN_TOKEN('}');
+                    }
+[+\-*/%();,=<>!]    RETURN_TOKEN(yytext[0]);
 
 .                   {
                         char message[80];

@@ -16,7 +16,7 @@ typedef enum
 typedef struct
 {
     int overflow;
-    long long value;
+    unsigned long long magnitude; /* Non-negative literal magnitude. */
 } LiteralInfo;
 
 typedef struct
@@ -24,6 +24,8 @@ typedef struct
     int type;
     int is_literal;
     long long value;
+    int requires_negation; /* Boundary magnitude accepted only under unary minus. */
+    int line;
 } ExprInfo;
 
 const char *type_name(Type t);
@@ -47,13 +49,20 @@ int lookup_symbol(const char *name, Type *type, int *initialized);
 int set_initialized(const char *name);
 
 /*
- * Conservative definite-assignment support.
+ * Definite-assignment support.
+ *
  * Before parsing the body of an if/while, save the current initialized
- * flags. After the construct, restore them: assignments made only inside
- * a conditional branch or loop are not assumed to have happened afterwards.
+ * flags. For an if statement with an else branch, start_else swaps the
+ * saved state with the then-branch exit state so the else branch starts
+ * from the state before the if; finish_else stores the intersection of the
+ * two branch exit states. The outer pop_init_snapshot restores the final
+ * result. For an if without else and for while, pop_init_snapshot restores
+ * the state at entry.
  */
 void push_init_snapshot(void);
 void pop_init_snapshot(void);
+void start_else(void);
+void finish_else(void);
 
 /*
  * Print every declaration recorded during parsing, in declaration order.
