@@ -1,0 +1,3 @@
+account a;
+/* pending deposit
+deposit(a, 10.00);

@@ -1,0 +1,4 @@
+account a;
+bool locked = false;
+bool vip = true;
+bool ok = !locked && (vip || balance(a) >= 50.00);

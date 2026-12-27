@@ -1,0 +1,2 @@
+account a;
+withdraw(a, -1.00);

@@ -2,38 +2,55 @@ File,Expected,ErrorPhase,ExpectedLine,ExpectedText
 01_accounts_valid.btl,accept,,,
 02_deposit_valid.btl,accept,,,
 03_withdraw_valid.btl,accept,,,
-04_precedence_valid.btl,accept,,,
+04_integer_arithmetic_valid.btl,accept,,,
 05_money_multiply_valid.btl,accept,,,
 06_nested_if_valid.btl,accept,,,
 07_while_valid.btl,accept,,,
 08_nested_loops_valid.btl,accept,,,
-09_invalid_character.btl,reject,lexical,1,invalid character
-10_bad_money_literal.btl,reject,lexical,1,invalid money literal
-11_missing_semicolon.btl,reject,syntax,2,expecting ';'
-12_missing_brace.btl,reject,syntax,1,missing closing '}'
-13_missing_paren.btl,reject,syntax,2,expecting ')'
-14_undeclared_account.btl,reject,semantic,1,undeclared account
-15_duplicate_declaration.btl,reject,semantic,2,duplicate declaration
-16_wrong_assignment.btl,reject,semantic,1,must have type
-17_invalid_money_addition.btl,reject,semantic,1,invalid arithmetic operation
-18_invalid_condition.btl,reject,semantic,1,condition must be bool
-19_invalid_deposit_type.btl,reject,semantic,2,transaction amount must be money
-20_out_of_scope.btl,reject,semantic,2,undeclared identifier
-21_valid_string.btl,accept,,,
-22_string_arithmetic.btl,reject,semantic,2,invalid arithmetic operation
-23_valid_money_division.btl,accept,,,
-24_valid_transfer.btl,accept,,,
-25_transfer_to_self.btl,reject,semantic,2,cannot transfer to the same account
-26_transfer_literal_nonpositive.btl,reject,semantic,3,greater than zero
-27_valid_print.btl,accept,,,
-28_print_account.btl,reject,semantic,2,cannot be used as a value
-29_int_literal_range.btl,reject,semantic,1,integer literal out of 32-bit range
-30_money_literal_range.btl,reject,semantic,1,money literal out of 64-bit cent range
-31_zero_divisor.btl,reject,semantic,1,division by zero
-32_unterminated_string.btl,reject,lexical,1,unterminated string literal
-33_money_zero_divisor.btl,reject,semantic,1,division by zero
-34_transfer_negative_literal.btl,reject,semantic,3,greater than zero
-35_transfer_variable_amount.btl,accept,,,
-semantic_error.btl,reject,semantic,3,transaction amount must be money
-syntax_error.btl,reject,syntax,3,syntax error
-valid.btl,accept,,,
+09_valid_string.btl,accept,,,
+10_valid_money_division.btl,accept,,,
+11_valid_transfer.btl,accept,,,
+12_valid_print.btl,accept,,,
+13_transfer_zero_valued_variable_valid.btl,accept,,,
+14_valid.btl,accept,,,
+15_operator_precedence_valid.btl,accept,,,
+16_left_associativity_valid.btl,accept,,,
+17_if_else_init_valid.btl,accept,,,
+18_logical_expression_valid.btl,accept,,,
+19_shadowing_valid.btl,accept,,,
+20_invalid_character.btl,reject,lexical,1,invalid character
+21_bad_money_literal.btl,reject,lexical,1,invalid money literal
+22_unterminated_string.btl,reject,lexical,1,unterminated string literal
+23_unterminated_comment.btl,reject,lexical,2,unterminated block comment
+24_missing_semicolon.btl,reject,syntax,2,expecting ';'
+25_missing_brace.btl,reject,syntax,1,missing closing '}'
+26_missing_paren.btl,reject,syntax,2,expecting ')'
+27_missing_operand.btl,reject,syntax,1,unexpected ';'
+28_missing_comma.btl,reject,syntax,2,unexpected MONEY_LIT
+29_undeclared_account.btl,reject,semantic,1,undeclared account
+30_duplicate_declaration.btl,reject,semantic,2,duplicate declaration
+31_wrong_initialization.btl,reject,semantic,1,must have type
+32_invalid_money_addition.btl,reject,semantic,1,invalid arithmetic operation
+33_invalid_if_condition.btl,reject,semantic,1,condition must be bool
+34_invalid_while_condition.btl,reject,semantic,1,condition must be bool
+35_invalid_deposit_type.btl,reject,semantic,2,transaction amount must be money
+36_out_of_scope.btl,reject,semantic,2,undeclared identifier
+37_string_arithmetic.btl,reject,semantic,2,invalid arithmetic operation
+38_transfer_to_self.btl,reject,semantic,2,cannot transfer to the same account
+39_transfer_literal_nonpositive.btl,reject,semantic,3,greater than zero
+40_print_account.btl,reject,semantic,2,cannot be used as a value
+41_int_literal_range.btl,reject,semantic,1,integer literal out of 32-bit range
+42_money_literal_range.btl,reject,semantic,1,money literal out of 64-bit cent range
+43_zero_divisor.btl,reject,semantic,1,division by zero
+44_money_zero_divisor.btl,reject,semantic,1,division by zero
+45_account_assignment.btl,reject,semantic,2,cannot be assigned
+46_invalid_reassignment.btl,reject,semantic,2,cannot assign int to money
+47_uninitialized_variable.btl,reject,semantic,2,must be initialized before use
+48_deposit_zero_literal.btl,reject,semantic,2,greater than zero
+49_withdraw_negative_literal.btl,reject,semantic,2,greater than zero
+50_balance_non_account.btl,reject,semantic,2,is not an account
+51_if_partial_init.btl,reject,semantic,4,must be initialized before use
+52_while_only_init.btl,reject,semantic,4,must be initialized before use
+53_nested_account.btl,reject,semantic,1,must be declared at top level
+54_invalid_logical_operand.btl,reject,semantic,1,logical operands must be bool
+55_boolean_arithmetic.btl,reject,semantic,1,invalid arithmetic operation
