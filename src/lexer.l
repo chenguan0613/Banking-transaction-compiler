@@ -8,6 +8,13 @@
 #include <limits.h>
 #include "y.tab.h"
 
+#if defined(YY_FLEX_MAJOR_VERSION) && defined(YY_FLEX_MINOR_VERSION) && \
+    (YY_FLEX_MAJOR_VERSION > 2 || \
+     (YY_FLEX_MAJOR_VERSION == 2 && YY_FLEX_MINOR_VERSION >= 6))
+#define BTL_HAVE_YYLEX_DESTROY 1
+extern int yylex_destroy(void);
+#endif
+
 /*
  * Flex 2.5.4 still emits input() even when %option noinput is set.
  * Suppress the resulting unused-function warning for this generated file.
@@ -25,22 +32,32 @@ extern int verbose_mode;
 
 int lexical_errors = 0;
 int token_count = 0;
+static int last_token = 0;
 static int string_start_line = 0;
 static int comment_start_line = 0;
 #define MAX_OPEN_BRACES 1024
 static int open_brace_lines[MAX_OPEN_BRACES];
 static int open_brace_count = 0;
 
+typedef struct NameNode {
+    struct NameNode *next;
+    char text[];
+} NameNode;
+
+static NameNode *names = NULL;
+
 static char *copy_text(const char *s)
 {
     size_t n = strlen(s) + 1;
-    char *copy = (char *)malloc(n);
-    if (copy == NULL) {
+    NameNode *node = (NameNode *)malloc(sizeof(*node) + n);
+    if (node == NULL) {
         fprintf(stderr, "out of memory\n");
         exit(2);
     }
-    memcpy(copy, s, n);
-    return copy;
+    memcpy(node->text, s, n);
+    node->next = names;
+    names = node;
+    return node->text;
 }
 
 static void lexical_error_at(int line, const char *message)
@@ -61,6 +78,11 @@ int unclosed_brace_line(void)
         return 0;
     }
     return open_brace_lines[open_brace_count - 1];
+}
+
+int at_statement_boundary(void)
+{
+    return last_token == '{' || last_token == '}' || last_token == ';';
 }
 
 static const char *token_name(int token)
@@ -112,6 +134,7 @@ static const char *token_name(int token)
 
 static void trace_token(int token, const char *lexeme, int line)
 {
+    last_token = token;
     token_count++;
     if (!verbose_mode) {
         return;
@@ -150,12 +173,38 @@ static void string_append(char ch)
 
 static void trace_string_token(int line)
 {
+    last_token = STRING_LIT;
     token_count++;
     if (!verbose_mode) {
         return;
     }
     printf("%-6d %-12s \"%s\"\n", line, token_name(STRING_LIT),
            string_buffer != NULL ? string_buffer : "");
+}
+
+void release_lexer(void)
+{
+    NameNode *node = names;
+
+    while (node != NULL) {
+        NameNode *next = node->next;
+        free(node);
+        node = next;
+    }
+    names = NULL;
+
+    free(string_buffer);
+    string_buffer = NULL;
+    string_length = 0;
+    string_capacity = 0;
+
+#ifdef BTL_HAVE_YYLEX_DESTROY
+    yylex_destroy();
+#else
+    if (YY_CURRENT_BUFFER != NULL) {
+        yy_delete_buffer(YY_CURRENT_BUFFER);
+    }
+#endif
 }
 
 #define RETURN_TOKEN(token) \

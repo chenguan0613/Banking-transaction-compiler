@@ -98,7 +98,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     if [[ -n "$expected_line" && "$expected_line" != "$actual_line" ]]; then
         result="MISMATCH"
     fi
-    if [[ -n "$expected_text" && "$output" != *"$expected_text"* ]]; then
+    if [[ -n "$expected_text" && "$actual_text" != *"$expected_text"* ]]; then
         result="MISMATCH"
     fi
 

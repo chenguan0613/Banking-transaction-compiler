@@ -17,6 +17,7 @@
 int yylex(void);
 void yyerror(const char *s);
 int unclosed_brace_line(void);
+int at_statement_boundary(void);
 
 extern int yylineno;
 extern int lexical_errors;
@@ -314,14 +315,12 @@ statement : ACCOUNT IDENT ';'
         } else if (!declare_symbol($2, TY_ACCOUNT, 1)) {
             semantic_error_at(@2.first_line, "duplicate declaration of '%s'", $2);
         }
-        free($2);
     }
     | type IDENT ';'
     {
         if (!declare_symbol($2, (Type)$1, 0)) {
             semantic_error_at(@2.first_line, "duplicate declaration of '%s'", $2);
         }
-        free($2);
     }
     | type IDENT '=' expr ';'
     {
@@ -336,7 +335,6 @@ statement : ACCOUNT IDENT ';'
         if (!declare_symbol($2, declared, 1)) {
             semantic_error_at(@2.first_line, "duplicate declaration of '%s'", $2);
         }
-        free($2);
     }
     | IDENT '=' expr ';'
     {
@@ -355,19 +353,16 @@ statement : ACCOUNT IDENT ';'
         } else {
             set_initialized($1);
         }
-        free($1);
     }
     | DEPOSIT '(' IDENT ',' expr ')' ';'
     {
         check_account_argument($3, @3.first_line);
         check_transaction_amount($5);
-        free($3);
     }
     | WITHDRAW '(' IDENT ',' expr ')' ';'
     {
         check_account_argument($3, @3.first_line);
         check_transaction_amount($5);
-        free($3);
     }
     | TRANSFER '(' IDENT ',' IDENT ',' expr ')' ';'
     {
@@ -378,13 +373,10 @@ statement : ACCOUNT IDENT ';'
                               "cannot transfer to the same account");
         }
         check_transaction_amount($7);
-        free($3);
-        free($5);
     }
     | BALANCE '(' IDENT ')' ';'
     {
         check_account_argument($3, @3.first_line);
-        free($3);
     }
     | PRINT '(' expr ')' ';'
     {
@@ -567,13 +559,11 @@ primary : INT_LIT
     | IDENT
     {
         $$ = value_type($1, @1.first_line);
-        free($1);
     }
     | BALANCE '(' IDENT ')'
     {
         check_account_argument($3, @3.first_line);
         $$ = make_expr(TY_MONEY, 0, 0, @1.first_line);
-        free($3);
     }
     | '(' expr ')'
     {
@@ -590,12 +580,10 @@ void yyerror(const char *s)
 
     if (lexical_errors == 0) {
         brace_line = unclosed_brace_line();
-        at_end = strstr(s, "unexpected $end") != NULL
-                 || strstr(s, "unexpected end of file") != NULL
-                 || strstr(s, "unexpected end of input") != NULL;
+        at_end = (yychar == 0);
 
         fflush(stdout);
-        if (brace_line > 0 && at_end) {
+        if (brace_line > 0 && at_end && at_statement_boundary()) {
             fprintf(stderr, "Syntax error at line %d: missing closing '}'\n",
                     brace_line);
         } else {
