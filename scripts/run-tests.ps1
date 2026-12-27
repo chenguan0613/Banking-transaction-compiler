@@ -91,7 +91,7 @@ $results = foreach ($row in $rows) {
     if ($expectedLine -and ($expectedLine -ne $actualLine)) {
         $result = 'MISMATCH'
     }
-    if ($expectedText -and (-not $output.Contains($expectedText))) {
+    if ($expectedText -and (-not $actualText.Contains($expectedText))) {
         $result = 'MISMATCH'
     }
 

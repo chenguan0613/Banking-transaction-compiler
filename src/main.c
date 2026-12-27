@@ -7,6 +7,7 @@
 
 extern FILE *yyin;
 extern int yyparse(void);
+extern void release_lexer(void);
 
 extern int lexical_errors;
 extern int syntax_errors;
@@ -34,6 +35,9 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
             print_usage(stdout, argv[0]);
             return 0;
+        } else if (argv[i][0] == '-') {
+            print_usage(stderr, argv[0]);
+            return 2;
         } else if (source_path == NULL) {
             source_path = argv[i];
         } else {
@@ -64,6 +68,7 @@ int main(int argc, char **argv)
     } else {
         parse_result = 1;
     }
+    release_lexer();
 
     if (verbose_mode) {
         printf("\n=== Symbol table ===\n");

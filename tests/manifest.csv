@@ -9,9 +9,9 @@ File,Expected,ErrorPhase,ExpectedLine,ExpectedText
 08_nested_loops_valid.btl,accept,,,
 09_invalid_character.btl,reject,lexical,1,invalid character
 10_bad_money_literal.btl,reject,lexical,1,invalid money literal
-11_missing_semicolon.btl,reject,syntax,2,syntax error
+11_missing_semicolon.btl,reject,syntax,2,expecting ';'
 12_missing_brace.btl,reject,syntax,1,missing closing '}'
-13_missing_paren.btl,reject,syntax,2,syntax error
+13_missing_paren.btl,reject,syntax,2,expecting ')'
 14_undeclared_account.btl,reject,semantic,1,undeclared account
 15_duplicate_declaration.btl,reject,semantic,2,duplicate declaration
 16_wrong_assignment.btl,reject,semantic,1,must have type
