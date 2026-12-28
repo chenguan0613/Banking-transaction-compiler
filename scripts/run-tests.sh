@@ -102,6 +102,33 @@ while IFS= read -r line || [[ -n "$line" ]]; do
         result="MISMATCH"
     fi
 
+    diagnostic_count=$(printf '%s\n' "$output" | grep -Ec '^(Lexical|Syntax|Semantic) error at line [0-9]+: ' || true)
+
+    if [[ "$expected" == "accept" ]]; then
+        if [[ "$output" != *"Compilation successful."* || "$output" == *"Compilation failed."* || $diagnostic_count -ne 0 ]]; then
+            result="MISMATCH"
+        fi
+    elif [[ "$expected" == "reject" ]]; then
+        if [[ "$output" != *"Compilation failed."* || "$output" == *"Compilation successful."* || $diagnostic_count -ne 1 ]]; then
+            result="MISMATCH"
+        fi
+
+        if [[ -n "$expected_phase" && "$expected_phase" != "-" ]]; then
+            if [[ "$output" =~ Compilation\ failed\.\ \(lexical:\ ([0-9]+),\ syntax:\ ([0-9]+),\ semantic:\ ([0-9]+)\) ]]; then
+                lexical_count="${BASH_REMATCH[1]}"
+                syntax_count="${BASH_REMATCH[2]}"
+                semantic_count="${BASH_REMATCH[3]}"
+                case "$expected_phase" in
+                    lexical) [[ "$lexical_count" == "1" && "$syntax_count" == "0" && "$semantic_count" == "0" ]] || result="MISMATCH" ;;
+                    syntax) [[ "$lexical_count" == "0" && "$syntax_count" == "1" && "$semantic_count" == "0" ]] || result="MISMATCH" ;;
+                    semantic) [[ "$lexical_count" == "0" && "$syntax_count" == "0" && "$semantic_count" == "1" ]] || result="MISMATCH" ;;
+                esac
+            else
+                result="MISMATCH"
+            fi
+        fi
+    fi
+
     if [[ "$result" != "OK" ]]; then
         mismatches=$((mismatches + 1))
     fi
@@ -111,6 +138,11 @@ while IFS= read -r line || [[ -n "$line" ]]; do
         "$expected_text_display" "$actual" "$actual_phase" \
         "$actual_line_display" "$result"
 done < "$manifest"
+
+if (( total == 0 )); then
+    echo "No test cases found in manifest." >&2
+    exit 2
+fi
 
 echo "Total: $total, mismatches: $mismatches"
 

@@ -82,6 +82,8 @@ File,Expected,ErrorPhase,ExpectedLine,ExpectedText
 
 `ExpectedLine` and `ExpectedText` may be left empty. When present, the test runner checks the reported error line and a substring of the diagnostic output.
 
+The test runner also requires accepted programs to print `Compilation successful.` with no error diagnostic. Rejected programs must print `Compilation failed.`, exactly one diagnostic, and a summary count of one for the expected error phase. A manifest with no test rows is reported as a configuration error and exits with code 2.
+
 ## Exit codes
 
 - `0`: accepted

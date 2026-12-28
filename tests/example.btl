@@ -1,0 +1,2 @@
+account alice;
+money amount = 100.50;

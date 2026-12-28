@@ -23,7 +23,12 @@ if (-not (Test-Path -LiteralPath $ManifestPath)) {
     exit 2
 }
 
-$rows = Import-Csv -LiteralPath $ManifestPath
+$rows = @(Import-Csv -LiteralPath $ManifestPath -ErrorAction Stop)
+
+if ($rows.Count -eq 0) {
+    Write-Host "No test cases found in manifest." -ForegroundColor Red
+    exit 2
+}
 
 $results = foreach ($row in $rows) {
     $testFile = Join-Path $testsDir $row.File
@@ -93,6 +98,47 @@ $results = foreach ($row in $rows) {
     }
     if ($expectedText -and (-not $actualText.Contains($expectedText))) {
         $result = 'MISMATCH'
+    }
+
+    $diagnosticCount = [regex]::Matches(
+        $output,
+        '(?m)^(Lexical|Syntax|Semantic) error at line \d+: .+$'
+    ).Count
+    $hasSuccess = $output -match 'Compilation successful\.'
+    $hasFailure = $output -match 'Compilation failed\.'
+
+    if ($expected -eq 'accept') {
+        if (-not $hasSuccess -or $hasFailure -or $diagnosticCount -ne 0) {
+            $result = 'MISMATCH'
+        }
+    }
+    elseif ($expected -eq 'reject') {
+        if (-not $hasFailure -or $hasSuccess -or $diagnosticCount -ne 1) {
+            $result = 'MISMATCH'
+        }
+
+        if ($expectedPhase -and $expectedPhase -ne '-') {
+            $summary = [regex]::Match(
+                $output,
+                'Compilation failed\. \(lexical: (\d+), syntax: (\d+), semantic: (\d+)\)'
+            )
+            if (-not $summary.Success) {
+                $result = 'MISMATCH'
+            }
+            else {
+                $countByPhase = @{
+                    lexical  = [int]$summary.Groups[1].Value
+                    syntax   = [int]$summary.Groups[2].Value
+                    semantic = [int]$summary.Groups[3].Value
+                }
+                foreach ($phase in @('lexical', 'syntax', 'semantic')) {
+                    $expectedCount = if ($expectedPhase -eq $phase) { 1 } else { 0 }
+                    if ($countByPhase[$phase] -ne $expectedCount) {
+                        $result = 'MISMATCH'
+                    }
+                }
+            }
+        }
     }
 
     [pscustomobject]@{
