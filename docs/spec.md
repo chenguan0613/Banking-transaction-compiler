@@ -421,43 +421,19 @@ print(same);
 
 **Static-analysis expectation:** Accepted. No execution is performed.
 
-## 11. Suggested Test Matrix
+## 11. Test Suite Overview
 
 The project report must document expected results, actual observed results, and
-error handling for at least 15 tests. The following matrix is a starting point.
+error handling for the compiler tests. The current suite contains 55 tests. The
+test files and their expected outcomes are defined in `tests/manifest.csv`.
 
-| ID | Scenario | Expected |
+| Category | Test IDs | Number of cases |
 |---|---|---|
-| T01 | Valid account declarations | Accept |
-| T02 | Valid deposit and balance | Accept |
-| T03 | Valid withdrawal | Accept |
-| T04 | Arithmetic precedence `2 + 3 * 4` | Accept |
-| T05 | Money multiplication by int | Accept |
-| T06 | Nested `if` statements | Accept |
-| T07 | `while` loop | Accept |
-| T08 | Nested loops | Accept |
-| T09 | Invalid character `$` | Lexical error |
-| T10 | Malformed money `10.123` | Lexical error |
-| T11 | Missing semicolon | Syntax error |
-| T12 | Missing closing brace | Syntax error |
-| T13 | Missing closing parenthesis | Syntax error |
-| T14 | Undeclared account | Semantic error |
-| T15 | Duplicate declaration | Semantic error |
-| T16 | `money` assigned an `int` | Semantic error |
-| T17 | `money + int` | Semantic error |
-| T18 | Non-Boolean `if` condition | Semantic error |
-| T19 | Deposit with `int` amount | Semantic error |
-| T20 | Variable used outside its block | Semantic error |
-| T21 | Valid string declaration and equality | Accept |
-| T22 | String arithmetic | Semantic error |
-| T23 | Valid `money / money` and `money % money` | Accept |
-| T24 | Valid transfer between two accounts | Accept |
-| T25 | Transfer to same account | Semantic error |
-| T26 | Deposit, withdraw, or transfer with a literal amount ≤ 0 | Semantic error |
-| T27 | Valid `print` expression | Accept |
-| T28 | `print(account)` | Semantic error |
-| T29 | `int` or `money` literal out of range | Semantic error |
-| T30 | Literal zero as divisor | Semantic error |
+| Valid programs | 01–19 | 19 |
+| Lexical errors | 20–23 | 4 |
+| Syntax errors | 24–28 | 5 |
+| Semantic errors | 29–55 | 27 |
+| **Total** | | **55** |
 
 These are compile-time tests for this version; no runtime tests apply.
 

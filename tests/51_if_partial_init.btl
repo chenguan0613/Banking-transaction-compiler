@@ -1,0 +1,4 @@
+account a;
+money fee;
+if (balance(a) > 0.00) { fee = 1.00; }
+print(fee);

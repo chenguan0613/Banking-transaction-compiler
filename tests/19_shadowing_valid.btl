@@ -1,0 +1,3 @@
+int x = 10;
+{ money x = 20.00; money y = x; }
+int z = x;

@@ -112,6 +112,11 @@ while IFS= read -r line || [[ -n "$line" ]]; do
         "$actual_line_display" "$result"
 done < "$manifest"
 
+if (( total == 0 )); then
+    echo "No test cases found in manifest." >&2
+    exit 2
+fi
+
 echo "Total: $total, mismatches: $mismatches"
 
 if (( mismatches > 0 )); then

@@ -23,7 +23,12 @@ if (-not (Test-Path -LiteralPath $ManifestPath)) {
     exit 2
 }
 
-$rows = Import-Csv -LiteralPath $ManifestPath
+$rows = @(Import-Csv -LiteralPath $ManifestPath -ErrorAction Stop)
+
+if ($rows.Count -eq 0) {
+    Write-Host "No test cases found in manifest." -ForegroundColor Red
+    exit 2
+}
 
 $results = foreach ($row in $rows) {
     $testFile = Join-Path $testsDir $row.File

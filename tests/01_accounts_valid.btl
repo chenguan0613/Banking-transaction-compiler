@@ -1,3 +1,5 @@
+// Accounts
 account alice;
 account bob;
+// Query
 balance(alice);

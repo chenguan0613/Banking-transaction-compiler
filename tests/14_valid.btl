@@ -1,0 +1,14 @@
+account alice;
+account bob;
+money amount = 100.00;
+int count = 0;
+deposit(alice, amount);
+if (balance(alice) >= 30.00) {
+    withdraw(alice, 30.00);
+}
+while (count < 3) {
+    deposit(bob, 20.00);
+    count = count + 1;
+}
+balance(alice);
+balance(bob);

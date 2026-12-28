@@ -1,0 +1,4 @@
+int x;
+bool ok = false;
+while (ok) { x = 1; ok = false; }
+print(x);
