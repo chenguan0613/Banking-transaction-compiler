@@ -1,3 +1,0 @@
-account alice;
-int amount = 100;
-deposit(alice, amount);
