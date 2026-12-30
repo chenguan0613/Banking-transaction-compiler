@@ -50,7 +50,7 @@ static _Noreturn void semantic_error_at(int line, const char *fmt, ...)
 {
     char message[512];
     va_list args;
-
+    if (lexical_errors != 0) { longjmp(compile_abort_jmp, 1); }
     va_start(args, fmt);
     vsnprintf(message, sizeof(message), fmt, args);
     va_end(args);
