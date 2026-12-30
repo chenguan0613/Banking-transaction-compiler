@@ -424,16 +424,19 @@ print(same);
 ## 11. Test Suite Overview
 
 The project report must document expected results, actual observed results, and
-error handling for the compiler tests. The current suite contains 55 tests. The
+error handling for the compiler tests. The current suite contains 56 tests. The
 test files and their expected outcomes are defined in `tests/manifest.csv`.
 
 | Category | Test IDs | Number of cases |
 |---|---|---|
 | Valid programs | 01–19 | 19 |
-| Lexical errors | 20–23 | 4 |
+| Lexical errors | 20–23, 56 | 5 |
 | Syntax errors | 24–28 | 5 |
 | Semantic errors | 29–55 | 27 |
-| **Total** | | **55** |
+| **Total** | | **56** |
+
+Test 56 is a first-error regression case. It must report the lexical error
+without a later semantic diagnostic.
 
 These are compile-time tests for this version; no runtime tests apply.
 

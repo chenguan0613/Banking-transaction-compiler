@@ -54,3 +54,4 @@ File,Expected,ErrorPhase,ExpectedLine,ExpectedText
 53_nested_account.btl,reject,semantic,1,must be declared at top level
 54_invalid_logical_operand.btl,reject,semantic,1,logical operands must be bool
 55_boolean_arithmetic.btl,reject,semantic,1,invalid arithmetic operation
+56_test_first_error_only.btl,reject,lexical,1,invalid character
